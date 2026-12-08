@@ -1,0 +1,35 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:GeekDesk.App.Controls"
+        x:Class="GeekDesk.App.ColorPickerWindow"
+        Width="380" Height="470"
+        WindowDecorations="None"
+        Background="Transparent"
+        WindowStartupLocation="CenterOwner">
+
+    <!-- 外层描边 + 阴影：无边框窗口在浅色背景上难以分辨边界 -->
+    <Border Margin="8" CornerRadius="12" BorderBrush="#B7C9DA" BorderThickness="1"
+            BoxShadow="0 6 24 2 #55000000" Background="{DynamicResource DialogBackgroundBrush}"
+            ClipToBounds="True">
+        <DockPanel LastChildFill="True">
+            <ctl:DialogTitleBar DockPanel.Dock="Top" HeaderText="选择颜色" />
+            <StackPanel Margin="16" Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Border x:Name="PreviewBox" Width="48" Height="32" CornerRadius="4"
+                            Background="#E6F2FF" BorderBrush="#CCC" BorderThickness="1" />
+                    <TextBox x:Name="HexBox" Width="160" PlaceholderText="#RRGGBB" VerticalAlignment="Center" />
+                    <TextBlock Text="可手动输入 HEX，或用下方面板选择"
+                               VerticalAlignment="Center" FontSize="12" Foreground="#888" />
+                </StackPanel>
+
+                <!-- Avalonia 官方颜色选择控件（Semi 主题皮肤） -->
+                <ColorView x:Name="ColorEditor" Height="290" />
+
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+                    <Button Content="取消" Click="Cancel_Click" Width="80" />
+                    <Button Content="确定" Click="OK_Click" Width="80" Classes="accent" />
+                </StackPanel>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</Window>

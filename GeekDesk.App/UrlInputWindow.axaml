@@ -1,0 +1,32 @@
+<Window 
+        Background="Transparent"
+        
+        SystemDecorations="None"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:GeekDesk.App.Controls"
+        x:Class="GeekDesk.App.UrlInputWindow"
+        Width="460" Height="200"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+    
+    <DockPanel LastChildFill="True">
+        <ctl:DialogTitleBar DockPanel.Dock="Top" HeaderText="添加URL项目" />
+<Border Padding="16" CornerRadius="0,0,10,10" Background="{DynamicResource DialogBackgroundBrush}">
+        <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="70,*">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="名称：" VerticalAlignment="Center" />
+            <TextBox Grid.Row="0" Grid.Column="1" x:Name="NameBox" Height="32" Margin="0,0,0,10" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="网址：" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" x:Name="UrlBox" Height="32" Margin="0,0,0,10"
+                     PlaceholderText="https://example.com" />
+
+            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                        Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button x:Name="OkBtn" Content="确定" Width="80" Click="Ok_Click" />
+                <Button Content="取消" Width="80" Click="Cancel_Click" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</DockPanel>
+</Window>

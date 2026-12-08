@@ -1,0 +1,91 @@
+<Window
+    Background="Transparent"
+    SystemDecorations="None"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctl="using:GeekDesk.App.Controls"
+    x:Class="GeekDesk.App.MenuIconWindow"
+    x:CompileBindings="False"
+    Width="560" Height="560"
+    WindowStartupLocation="CenterOwner"
+    CanResize="False">
+
+    <DockPanel LastChildFill="True">
+        <ctl:DialogTitleBar DockPanel.Dock="Top" HeaderText="修改菜单图标" />
+        <Border Padding="16" CornerRadius="0,0,10,10" Background="{DynamicResource DialogBackgroundBrush}">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="颜色：" Width="50" VerticalAlignment="Center" />
+                        <TextBox x:Name="ColorBox" Width="140" Text="#333333" />
+                        <TextBlock Text="SVG 路径（留空则用列表选中项）：" VerticalAlignment="Center" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <TextBox x:Name="CustomBox" Height="28" PlaceholderText="留空则使用选中图标" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button x:Name="OkBtn" Content="确定" Width="80" Click="Ok_Click" />
+                        <Button Content="取消" Width="80" Click="Cancel_Click" />
+                    </StackPanel>
+                </StackPanel>
+
+                <TabControl x:Name="IconTabs">
+                    <TabItem Header="系统图标">
+                        <ListBox x:Name="IconList" SelectionMode="Single">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Width="90" Height="70" HorizontalAlignment="Center" Spacing="4">
+                                        <Path Data="{Binding Path}" Fill="#444" Stretch="Uniform" Width="28" Height="28"
+                                              HorizontalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" FontSize="11" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </TabItem>
+
+                    <TabItem Header="自定义图标">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+                                <Grid ColumnDefinitions="100,*">
+                                    <TextBlock Grid.Column="0" Text="SVG 图标地址：" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" x:Name="SvgUrlBox" Height="28"
+                                             PlaceholderText="iconfont.js 地址（含 &lt;svg&gt;&lt;symbol&gt;）" />
+                                </Grid>
+                                <Grid ColumnDefinitions="100,*">
+                                    <TextBlock Grid.Column="0" Text="JSON 配置地址：" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" x:Name="JsonUrlBox" Height="28"
+                                             PlaceholderText="iconfont.json 地址（glyphs[].name，可留空）" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Click="LoadCustom_Click" Content="加载图标" Width="90" />
+                                    <TextBlock x:Name="CustomStatus" VerticalAlignment="Center"
+                                               Foreground="#666" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                            <ListBox x:Name="CustomIconList" SelectionMode="Single">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Width="90" Height="70" HorizontalAlignment="Center" Spacing="4">
+                                            <Path Data="{Binding Path}" Fill="#444" Stretch="Uniform" Width="28" Height="28"
+                                                  HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" FontSize="11" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</Window>

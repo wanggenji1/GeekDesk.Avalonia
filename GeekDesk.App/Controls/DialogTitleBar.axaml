@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GeekDesk.App.Controls.DialogTitleBar"
+             Height="40">
+    <Border Background="#FFFFFF" BorderBrush="#E5E9F0" BorderThickness="0,0,0,1"
+            CornerRadius="10,10,0,0" PointerPressed="TitleBar_PointerPressed">
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="TitleLabel" Grid.Column="0" Margin="14,0,0,0"
+                       VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                       Foreground="#2B3A4A" Text="GeekDesk" />
+            <Button Grid.Column="1" Width="40" Height="40" Margin="0,0,4,0"
+                    Background="Transparent" BorderThickness="0" Cursor="Hand"
+                    Click="Close_Click" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                <Path Data="M4,4 L16,16 M16,4 L4,16" Stroke="#666" StrokeThickness="1.6" Width="13" Height="13" />
+            </Button>
+        </Grid>
+    </Border>
+</UserControl>

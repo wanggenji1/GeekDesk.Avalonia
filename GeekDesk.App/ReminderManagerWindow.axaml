@@ -1,0 +1,241 @@
+<Window
+    x:Class="GeekDesk.App.ReminderManagerWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctl="using:GeekDesk.App.Controls"
+    Width="860"
+    Height="540"
+    MinWidth="600"
+    MinHeight="400"
+    x:CompileBindings="False"
+    Background="Transparent"
+    WindowDecorations="None"
+    WindowStartupLocation="CenterOwner">
+    <Border
+        Padding="0"
+        Background="{DynamicResource DialogBackgroundBrush}"
+        CornerRadius="0,0,10,10">
+        <Grid ColumnDefinitions="170,*" RowDefinitions="48,*,Auto">
+
+            <!--  顶部标题栏  -->
+            <Border
+                Grid.Row="0"
+                Grid.ColumnSpan="2"
+                Background="#FFFFFF"
+                BorderBrush="#E5E9F0"
+                BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock
+                        Grid.Column="0"
+                        Margin="18,0,0,0"
+                        VerticalAlignment="Center"
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        Foreground="#2B3A4A"
+                        Text="定时提醒管理" />
+                    <Button
+                        Grid.Column="1"
+                        Width="32"
+                        Height="28"
+                        Margin="0,0,12,0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="Close_Click"
+                        Cursor="Hand">
+                        <Path
+                            Width="14"
+                            Height="14"
+                            Data="M4,4 L16,16 M16,4 L4,16"
+                            Stroke="#666"
+                            StrokeThickness="1.8" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!--  左侧导航  -->
+            <Border
+                Grid.Row="1"
+                Grid.Column="0"
+                Background="#FFFFFF"
+                BorderBrush="#E5E9F0"
+                BorderThickness="0,0,1,0">
+                <StackPanel Margin="10,14">
+                    <TextBlock
+                        Margin="8,0,0,10"
+                        FontSize="12"
+                        Foreground="#99A3B0"
+                        Text="提醒" />
+                    <Button
+                        x:Name="TodoNav"
+                        HorizontalAlignment="Stretch"
+                        Classes="nav"
+                        Click="TodoNav_Click"
+                        Content="待办列表" />
+                    <Button
+                        x:Name="HistoryNav"
+                        HorizontalAlignment="Stretch"
+                        Classes="nav"
+                        Click="HistoryNav_Click"
+                        Content="历史待办" />
+                </StackPanel>
+            </Border>
+
+            <!--  右侧内容  -->
+            <Grid
+                Grid.Row="1"
+                Grid.Column="1"
+                Margin="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel
+                    Grid.Row="0"
+                    Margin="0,0,0,10"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <TextBlock
+                        x:Name="PageTitle"
+                        VerticalAlignment="Center"
+                        FontSize="14"
+                        FontWeight="SemiBold"
+                        Foreground="#2B3A4A"
+                        Text="待办列表" />
+                    <TextBlock
+                        x:Name="PageCount"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="#99A3B0" />
+                </StackPanel>
+
+                <Border
+                    Grid.Row="1"
+                    Background="#FFFFFF"
+                    BorderBrush="#E5E9F0"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <ListBox
+                        x:Name="ReminderList"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        DoubleTapped="Row_DoubleTapped"
+                        SelectionMode="Single">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem
+                                    x:Name="EditMenuItem"
+                                    Click="Edit_Click"
+                                    Header="编辑" />
+                                <MenuItem
+                                    x:Name="DeleteMenuItem"
+                                    Click="Delete_Click"
+                                    Header="删除" />
+                                <MenuItem
+                                    x:Name="DoneMenuItem"
+                                    Click="Done_Click"
+                                    Header="标记完成" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border
+                                    Padding="12,10"
+                                    BorderBrush="#EEF1F5"
+                                    BorderThickness="0,0,0,1">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Grid.Column="0" Spacing="4">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock
+                                                    FontSize="13"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="#2B3A4A"
+                                                    Text="{Binding Title}" />
+                                                <TextBlock
+                                                    VerticalAlignment="Center"
+                                                    FontSize="11"
+                                                    Foreground="#12B7F5"
+                                                    Text="{Binding ExecType}" />
+                                            </StackPanel>
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="#667"
+                                                Text="{Binding Msg}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <TextBlock FontSize="11" Foreground="#99A3B0">
+                                                    <Run Text="执行: " /><Run Text="{Binding ExeTime}" />
+                                                </TextBlock>
+                                                <TextBlock
+                                                    FontSize="11"
+                                                    Foreground="#99A3B0"
+                                                    IsVisible="{Binding Cron, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                    <Run Text="CRON: " /><Run Text="{Binding Cron}" />
+                                                </TextBlock>
+                                                <TextBlock
+                                                    FontSize="11"
+                                                    Foreground="#99A3B0"
+                                                    IsVisible="{Binding DoneTime, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                    <Run Text="完成: " /><Run Text="{Binding DoneTime}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </Grid>
+
+            <!--  底部按钮  -->
+            <Border
+                Grid.Row="2"
+                Grid.ColumnSpan="2"
+                Padding="16,10"
+                Background="#FFFFFF"
+                BorderBrush="#E5E9F0"
+                BorderThickness="0,1,0,0">
+                <StackPanel
+                    HorizontalAlignment="Right"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        Width="110"
+                        Click="Add_Click"
+                        Content="新增提醒" />
+                    <Button
+                        Width="100"
+                        Click="Edit_Click"
+                        Content="编辑选中" />
+                    <Button
+                        Width="100"
+                        Click="Delete_Click"
+                        Content="删除选中" />
+                    <Button
+                        Width="80"
+                        Click="Close_Click"
+                        Content="关闭" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+
+    <Window.Styles>
+        <Style Selector="Button.nav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="Foreground" Value="#4A5B6C" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#EAF2FF" />
+        </Style>
+    </Window.Styles>
+</Window>

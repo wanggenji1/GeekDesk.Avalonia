@@ -1,0 +1,577 @@
+<Window
+    x:Class="GeekDesk.App.SettingsWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctl="using:GeekDesk.App.Controls"
+    xmlns:vm="using:GeekDesk.App.ViewModels"
+    Icon="avares://GeekDesk.App/Resources/geekdesk.ico"
+    Width="720"
+    Height="560"
+    x:DataType="vm:MainViewModel"
+    Background="Transparent"
+    WindowDecorations="None"
+    WindowStartupLocation="CenterOwner">
+
+    <Window.Styles>
+        <!--  左侧竖排导航：仿主界面左侧菜单的视觉  -->
+        <Style Selector="TabControl.settings">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="TabControl.settings > TabItem">
+            <Setter Property="MinWidth" Value="150" />
+            <Setter Property="MinHeight" Value="46" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Background" Value="#F5F6F8" />
+            <Setter Property="Foreground" Value="#333333" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TabControl.settings > TabItem /template/ Border">
+            <Setter Property="Background" Value="#F5F6F8" />
+        </Style>
+        <Style Selector="TabControl.settings > TabItem:pointerover /template/ Border">
+            <Setter Property="Background" Value="#EAF5FC" />
+        </Style>
+        <Style Selector="TabControl.settings > TabItem:selected /template/ Border">
+            <Setter Property="Background" Value="#E1F4FD" />
+        </Style>
+        <Style Selector="TabControl.settings > TabItem:selected">
+            <Setter Property="Foreground" Value="#12B7F5" />
+        </Style>
+        <Style Selector="TabControl.settings > TabItem:selected /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="#12B7F5" />
+        </Style>
+        <!--  设置项说明图标：圆圈感叹号，悬停由各自的 ToolTip.Tip 显示用途  -->
+        <Style Selector="TextBlock.settingHint">
+            <Setter Property="Text" Value="ⓘ" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#9AA5B1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+        </Style>
+        <Style Selector="TextBlock.settingHint:pointerover">
+            <Setter Property="Foreground" Value="#12B7F5" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel LastChildFill="True">
+        <ctl:DialogTitleBar DockPanel.Dock="Top" HeaderText="设置 - GeekDesk" />
+        <Border
+            Padding="0"
+            Background="{DynamicResource DialogBackgroundBrush}"
+            ClipToBounds="True"
+            CornerRadius="0,0,10,10">
+            <TabControl Classes="settings" TabStripPlacement="Left">
+
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <Path
+                                Width="16"
+                                Height="16"
+                                Data="M2,3 H18 V14 H2 Z M8,17 H12 M10,14 V17"
+                                Stretch="Uniform"
+                                Stroke="#666"
+                                StrokeThickness="1.5" />
+                            <TextBlock VerticalAlignment="Center" Text="显示设置" />
+                        </StackPanel>
+                    </TabItem.Header>
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Spacing="12">
+                            <CheckBox IsChecked="{Binding Config.ShowIconTitle}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="显示图标标题" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="在每个图标下方显示名称文字，关闭后图标区只显示图片。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding Config.TitleLogoVisible}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="显示主面板 Logo" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="控制标题栏左侧是否显示 “GeekDesk” 文字标识。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox Click="SettingImmediate_Click" IsChecked="{Binding Config.AlwaysTopmost}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="窗口置顶" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="面板始终浮在其它窗口之上；关闭后会被其它程序窗口遮挡。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding Config.ItemSpradeAnimation}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="图标排列动画" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="切换菜单/搜索时图标逐项淡入出现；关闭则立即全部显示。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="90"
+                                    VerticalAlignment="Center"
+                                    Text="图标大小：" />
+                                <Slider
+                                    Width="240"
+                                    Maximum="80"
+                                    Minimum="30"
+                                    Value="{Binding Config.ImageWidth}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Config.ImageWidth}" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="图标图片的显示尺寸（像素），30–80。影响图标区每行能放下的数量。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="90"
+                                    VerticalAlignment="Center"
+                                    Text="菜单宽度：" />
+                                <Slider
+                                    Width="240"
+                                    Maximum="280"
+                                    Minimum="80"
+                                    Value="{Binding Config.MenuCardWidth}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Config.MenuCardWidth}" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="左侧菜单列的宽度（像素）；菜单名较长时可调大以完整显示。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="90"
+                                    VerticalAlignment="Center"
+                                    Text="圆角：" />
+                                <Slider
+                                    Width="240"
+                                    Maximum="25"
+                                    Minimum="0"
+                                    Value="{Binding Config.PannelCornerRadius}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Config.PannelCornerRadius}" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="面板四角的圆角半径（0–25）。值越大越圆润，0 为直角。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="90"
+                                    VerticalAlignment="Center"
+                                    Text="文字颜色：" />
+                                <TextBox
+                                    x:Name="TextColorBox"
+                                    Width="140"
+                                    Text="{Binding Config.TextColor}" />
+                                <Button Click="PickTextColor_Click" Content="..." />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="图标名称文字的颜色，可手输 #RRGGBB 或点 ... 用取色器选择。" />
+                            </StackPanel>
+
+                            <Separator Margin="0,4,0,4" />
+                            <TextBlock
+                                FontWeight="SemiBold"
+                                Foreground="#444"
+                                Text="背景与透明度（背景色 / 背景图淡化）" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="90"
+                                    VerticalAlignment="Center"
+                                    Text="背景风格：" />
+                                <ComboBox
+                                    x:Name="BGStyleCombo"
+                                    Width="200"
+                                    SelectionChanged="BGStyleCombo_SelectionChanged">
+                                    <ComboBoxItem Content="背景图片" />
+                                    <ComboBoxItem Content="渐变色（淡化）" />
+                                </ComboBox>
+                                <TextBlock Classes="settingHint" ToolTip.Tip="面板背景来源：自定义图片，或用下方两个颜色生成的水平渐变。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    Text="面板不透明度：" />
+                                <Slider
+                                    Width="240"
+                                    Maximum="100"
+                                    Minimum="10"
+                                    ToolTip.Tip="主面板整体不透明度：值越小桌面透出越多"
+                                    Value="{Binding Config.CardOpacity}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Config.CardOpacity, StringFormat={}{0}%}" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="主面板整体不透明度：值越小桌面透出越多（整个卡片含内容都会变透明）。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    Text="背景淡化度："
+                                    ToolTip.Tip="背景色与背景图共用的淡化：值越小越淡（越透出桌面），这就是原版的淡化效果" />
+                                <Slider
+                                    Width="240"
+                                    Maximum="100"
+                                    Minimum="0"
+                                    Value="{Binding Config.BgOpacity}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Config.BgOpacity, StringFormat={}{0}%}" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="背景色/背景图淡化度：值越小背景越浅（向白色插值），不会让整个窗口变透明。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="90"
+                                    VerticalAlignment="Center"
+                                    Text="渐变起始色：" />
+                                <TextBox
+                                    x:Name="GradientColor1Box"
+                                    Width="120"
+                                    PlaceholderText="#E6F2FF"
+                                    Text="{Binding Config.GradientColor1}" />
+                                <Button Click="PickGradientColor1_Click" Content="..." />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="渐变背景的左端颜色，可手输 #RRGGBB 或点 ... 选择；同时用于弹窗背景渐变。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="90"
+                                    VerticalAlignment="Center"
+                                    Text="渐变结束色：" />
+                                <TextBox
+                                    x:Name="GradientColor2Box"
+                                    Width="120"
+                                    PlaceholderText="#FFFFFF"
+                                    Text="{Binding Config.GradientColor2}" />
+                                <Button Click="PickGradientColor2_Click" Content="..." />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="渐变背景的右端颜色，可手输 #RRGGBB 或点 ... 选择；同时用于弹窗背景渐变。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="90"
+                                    VerticalAlignment="Center"
+                                    Text="背景图片：" />
+                                <TextBlock
+                                    Width="200"
+                                    VerticalAlignment="Center"
+                                    Foreground="#666"
+                                    Text="{Binding Config.BackgroundImageName}" />
+                                <Button Click="PickBackgroundImage_Click" Content="选择图片..." />
+                                <Button Click="ClearBackgroundImage_Click" Content="清除" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="选择本地图片作为面板背景（背景风格需为“背景图片”）；清除后回到系统默认。" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <Path
+                                Width="16"
+                                Height="16"
+                                Data="M13,2 L4,12 H10 L9,22 L18,11 H12 Z"
+                                Stretch="Uniform"
+                                Stroke="#666"
+                                StrokeThickness="1.5" />
+                            <TextBlock VerticalAlignment="Center" Text="动作" />
+                        </StackPanel>
+                    </TabItem.Header>
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Spacing="12">
+                            <CheckBox IsChecked="{Binding RawConfig.StartedShowPanel}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="启动时显示主面板" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="程序启动时就显示面板；关闭则只在托盘驻留，用热键/托盘呼出。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding RawConfig.FollowMouse}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="显示时跟随鼠标" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="鼠标中键/托盘呼出时面板出现在鼠标位置；键盘热键唤醒始终居中，不受此项影响。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding RawConfig.MouseMiddleShow}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="鼠标中键呼出（远程会话下自动禁用）" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="按鼠标中键显示/隐藏面板。注意：远距离控制软件下会自动禁用以免阻塞控制通道。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <TextBlock
+                                Margin="110,0,0,0"
+                                FontSize="11"
+                                Foreground="#999"
+                                Text="远程桌面/远程控制时中键钩子会阻塞控制通道，请改用键盘热键或托盘。"
+                                TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="110"
+                                    VerticalAlignment="Center"
+                                    Text="中键呼出测试：" />
+                                <Button
+                                    Click="TestMiddleClick_Click"
+                                    Content="测试呼出（隐藏后点此）"
+                                    ToolTip.Tip="点击后模拟一次中键：隐藏则显示、显示则隐藏" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="用于验证中键呼出效果：先隐藏面板再点此按钮，面板应重新显示并居中。" />
+                            </StackPanel>
+                            <CheckBox IsChecked="{Binding RawConfig.DoubleOpen}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="双击启动项目" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="图标需双击才启动程序；关闭则单击即启动。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="110"
+                                    VerticalAlignment="Center"
+                                    Text="关闭方式：" />
+                                <ComboBox
+                                    x:Name="AppHideTypeCombo"
+                                    Width="220"
+                                    SelectionChanged="AppHideTypeCombo_SelectionChanged">
+                                    <ComboBoxItem Content="启动项目后自动关闭" />
+                                    <ComboBoxItem Content="失焦后自动关闭" />
+                                    <ComboBoxItem Content="手动关闭" />
+                                </ComboBox>
+                                <TextBlock Classes="settingHint" ToolTip.Tip="面板何时自动隐藏：启动图标后 / 窗口失去焦点后 / 仅手动关闭（一直显示）。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="110"
+                                    VerticalAlignment="Center"
+                                    Text="主面板热键：" />
+                                <TextBox
+                                    x:Name="HotkeyBox"
+                                    Width="160"
+                                    LostFocus="HotkeyBox_LostFocus"
+                                    PlaceholderText="默认 Alt+Alt"
+                                    Text="{Binding RawConfig.HotkeyStr}" />
+                                <CheckBox Click="SettingImmediate_Click" Content="启用" IsChecked="{Binding RawConfig.EnableAppHotKey}" />
+                                <Button Click="ApplyHotkey_Click" Content="应用热键" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="呼出面板的键盘快捷键。默认 Alt+Alt 连点两次，远程友好；输入完离开输入框或点“应用热键”即生效。" />
+                            </StackPanel>
+                            <TextBlock
+                                Margin="110,0,0,0"
+                                FontSize="11"
+                                Foreground="#999"
+                                Text="默认 Alt+Alt＝连点两次 Alt（远程友好，不拦截输入）。也可填 Ctrl/Shift/Alt/Win + 字母/数字/F1-F12/方向键。例：Alt+Q、Ctrl+Shift+Q。改动后点“应用热键”生效。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <Path
+                                Width="16"
+                                Height="16"
+                                Data="M3,6 H17 M3,12 H17 M3,18 H17"
+                                Stretch="Uniform"
+                                Stroke="#666"
+                                StrokeThickness="1.5" />
+                            <TextBlock VerticalAlignment="Center" Text="其它" />
+                        </StackPanel>
+                    </TabItem.Header>
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Spacing="12">
+                            <CheckBox IsChecked="{Binding RawConfig.SelfStartUp}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="开机自启动" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="登录 Windows 时自动运行 GeekDesk（写入注册表启动项）。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding RawConfig.ShowBarIcon}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="显示托盘图标" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="在任务栏通知区显示图标，右键可呼出面板/设置/提醒；关闭后只能用热键唤醒。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding RawConfig.AppAnimation}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="窗口动画" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="窗口显示/隐藏的过渡动画；远程桌面下建议关闭以减少卡顿。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding Config.BlurEffect}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="毛玻璃效果" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="面板背景使用背景模糊效果；远程/低性能环境可能导致发虚或掉帧。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding Config.PMModel}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock VerticalAlignment="Center" Text="性能模式" />
+                                    <TextBlock Classes="settingHint" ToolTip.Tip="精简视觉效果以降低 CPU/GPU 占用，适合低配机器或远程会话。" />
+                                </StackPanel>
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="110"
+                                    VerticalAlignment="Center"
+                                    Text="自定义图标URL：" />
+                                <TextBox
+                                    Width="280"
+                                    PlaceholderText="留空则不启用"
+                                    Text="{Binding Config.CustomIconUrl}" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="自定义图标的在线地址（如图标 CDN），用于覆盖默认图标；留空则不启用。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="110"
+                                    VerticalAlignment="Center"
+                                    Text="图标描述URL：" />
+                                <TextBox
+                                    Width="280"
+                                    PlaceholderText="留空则不启用"
+                                    Text="{Binding Config.CustomIconJsonUrl}" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="图标描述文件的在线 JSON 地址，可批量定义图标名称/说明；留空则不启用。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="110"
+                                    VerticalAlignment="Center"
+                                    Text="待办热键：" />
+                                <TextBox
+                                    Width="160"
+                                    IsReadOnly="True"
+                                    Text="{Binding RawConfig.ToDoHotkeyStr}" />
+                                <CheckBox Content="启用" IsChecked="{Binding RawConfig.EnableTodoHotKey}" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="打开定时提醒窗口的快捷键（当前默认 Ctrl+Shift+Q），勾选“启用”后生效。" />
+                            </StackPanel>
+
+                            <Border
+                                Height="1"
+                                Margin="0,6,0,0"
+                                Background="#E5E9F0" />
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="#333"
+                                Text="数据管理" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="110"
+                                    VerticalAlignment="Center"
+                                    Text="数据库位置：" />
+                                <TextBlock
+                                    x:Name="DataPathText"
+                                    MaxWidth="430"
+                                    VerticalAlignment="Center"
+                                    Foreground="#555"
+                                    TextWrapping="Wrap" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="菜单、图标、待办、设置都存于这个 Data 文件；默认位于程序运行目录，可直接复制备份。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="110"
+                                    VerticalAlignment="Center"
+                                    Text="备份数据库：" />
+                                <Button
+                                    x:Name="BackupDataBtn"
+                                    Click="BackupData_Click"
+                                    Content="备份到文件…" />
+                                <Button
+                                    x:Name="OpenDataDirBtn"
+                                    Click="OpenDataDir_Click"
+                                    Content="打开数据目录" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="把当前 Data 文件（菜单/图标/待办/设置）备份到你指定的位置，文件名带时间戳；会先校验数据有效再复制，不影响正在使用的数据库。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    Width="110"
+                                    VerticalAlignment="Center"
+                                    Text="导入旧版数据：" />
+                                <Button
+                                    x:Name="ImportLegacyDataBtn"
+                                    Click="ImportLegacyData_Click"
+                                    Content="导入 GeekDesk 2.5.15 数据…" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="从旧版 GeekDesk 2.5.15 的 Data 文件导入菜单/图标/待办/设置；会先校验文件有效性，并把当前数据备份为 .bak。导入后需重启程序生效。" />
+                            </StackPanel>
+                            <TextBlock
+                                x:Name="ImportResultText"
+                                MaxWidth="540"
+                                Foreground="#888"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <Path
+                                Width="16"
+                                Height="16"
+                                Data="M12,2 A10,10 0 1,1 12,22 A10,10 0 1,1 12,2 M12,10 V16 M12,6.5 V8"
+                                Stretch="Uniform"
+                                Stroke="#666"
+                                StrokeThickness="1.5" />
+                            <TextBlock VerticalAlignment="Center" Text="关于" />
+                        </StackPanel>
+                    </TabItem.Header>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="16" Spacing="10">
+                            <TextBlock
+                                FontSize="20"
+                                FontWeight="SemiBold"
+                                Foreground="#12B7F5"
+                                Text="GeekDesk · Avalonia 版" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="#888"
+                                Text="版本 2.5.1.5" />
+
+                            <Border Height="1" Background="#E5E9F0" />
+
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="#333"
+                                Text="关于本项目" />
+                            <TextBlock Text="本次使用 Avalonia 对 GeekDesk 进行了重制。重制的初衷并非否定原版（原版我已使用两年），而是近期远程连接和锁屏场景使用频繁，原版在这些场景下会出现一些 bug，花了两天尝试修复没有修好，因此我基于 GeekDesk 的数据库结构重新实现了一版。" TextWrapping="Wrap" />
+
+                            <TextBlock Text="本程序基于 GeekDesk 数据结构实现，直接读写旧版 GeekDesk 的 Data 文件，与原版双向兼容。" TextWrapping="Wrap" />
+                            <TextBlock Text="界面使用 Avalonia 12 重写，保留原版菜单/图标/托盘/热键/提醒等使用习惯，并适配远程桌面环境。" TextWrapping="Wrap" />
+
+                            <TextBlock
+                                Margin="0,6,0,0"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="#333"
+                                Text="原版 GeekDesk" />
+                            <TextBlock
+                                Cursor="Hand"
+                                Foreground="#12B7F5"
+                                Tapped="GithubLink_Tapped"
+                                Text="https://github.com/BookerLiu/GeekDesk"
+                                TextDecorations="Underline" />
+
+                            <TextBlock
+                                Margin="0,6,0,0"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="#333"
+                                Text="此版本 GeekDesk.Avalonia" />
+                            <TextBlock
+                                Cursor="Hand"
+                                Foreground="#12B7F5"
+                                Tapped="GithubLink_Tapped"
+                                Text="https://github.com/wanggenji1/GeekDesk.Avalonia"
+                                TextDecorations="Underline" />
+
+                            <TextBlock
+                                Margin="0,6,0,0"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="#333"
+                                Text="使用的开源包(感谢这些开源项目的贡献者)" />
+                            <TextBlock
+                                x:Name="AboutPackagesText"
+                                Foreground="#555"
+                                LineHeight="20"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+            </TabControl>
+        </Border>
+    </DockPanel>
+</Window>

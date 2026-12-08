@@ -1,0 +1,337 @@
+<Window
+    x:Class="GeekDesk.App.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:GeekDesk.App.ViewModels"
+    Title="GeekDesk"
+    Icon="avares://GeekDesk.App/Resources/geekdesk.ico"
+    Width="900"
+    Height="620"
+    MinWidth="600"
+    MinHeight="400"
+    d:DesignHeight="600"
+    d:DesignWidth="900"
+    x:DataType="vm:MainViewModel"
+    Background="Transparent"
+    ShowInTaskbar="False"
+    TransparencyLevelHint="Transparent"
+    WindowDecorations="None"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+
+    <Design.DataContext>
+        <vm:MainViewModel />
+    </Design.DataContext>
+
+    <Window.Styles>
+        <Style Selector="Button.titlebar">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#555" />
+        </Style>
+        <Style Selector="Button.titlebar:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#20000000" />
+        </Style>
+        <Style Selector="ListBoxItem.menu">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="ListBoxItem.icon">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ListBoxItem.icon:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#22000000" />
+        </Style>
+    </Window.Styles>
+
+    <!--
+        卡片铺满窗口（无外边距）：远程会话下透明级别被强制为 None，
+        Margin 留白会渲染成白边；铺满后不再露出窗口背景。
+    -->
+    <Border
+        Margin="0"
+        BoxShadow="0 4 24 2 #33000000"
+        ClipToBounds="True"
+        CornerRadius="{Binding Config.CornerRadius}"
+        Opacity="{Binding Config.CardPanelOpacity}">
+        <Grid>
+            <!--
+                背景渐变层：渐变画刷本身不透明（淡化用颜色向白色插值实现），
+                不需要 White 垫底——那层会在圆角/边缘露出白边/白角。
+            -->
+            <Border Background="{Binding Config.CardBackground}" CornerRadius="{Binding Config.CornerRadius}" />
+            <Grid ColumnDefinitions="Auto,Auto,*" RowDefinitions="40,*">
+
+                <!--  标题栏  -->
+                <Grid
+                    Grid.Row="0"
+                    Grid.ColumnSpan="3"
+                    Background="#01000000"
+                    PointerPressed="TitleBar_PointerPressed">
+                    <TextBlock
+                        Margin="14,0,0,0"
+                        VerticalAlignment="Center"
+                        FontSize="14"
+                        FontWeight="SemiBold"
+                        Foreground="#333"
+                        IsVisible="{Binding Config.TitleLogoVisible}"
+                        Text="GeekDesk" />
+                    <StackPanel
+                        Margin="0,0,8,0"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="2">
+                        <Button
+                            Classes="titlebar"
+                            Click="Settings_Click"
+                            ToolTip.Tip="设置">
+                            <Path
+                                Width="15"
+                                Height="15"
+                                Data="M12,8 A4,4 0 1,1 12,16 A4,4 0 1,1 12,8 Z M12,2 L13.5,4.5 L16.5,3.8 L16.8,7 L20,8 L19,11 L21,13.5 L18.2,15.2 L17.5,18.5 L14.3,18 L12,20.5 L9.7,18 L6.5,18.5 L5.8,15.2 L3,13.5 L5,11 L4,8 L7.2,7 L7.5,3.8 L10.5,4.5 Z"
+                                Fill="#666"
+                                Stretch="Uniform" />
+                        </Button>
+                        <Button
+                            Classes="titlebar"
+                            Click="Close_Click"
+                            ToolTip.Tip="关闭">
+                            <Path
+                                Width="14"
+                                Height="14"
+                                Data="M4,4 L16,16 M16,4 L4,16"
+                                Stroke="#666"
+                                StrokeThickness="1.8" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!--  左侧菜单  -->
+                <Border
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    Width="{Binding Config.MenuCardWidth}"
+                    MinWidth="80"
+                    MaxWidth="280"
+                    Background="#08000000">
+                    <ListBox
+                        x:Name="MenuList"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        DragDrop.AllowDrop="True"
+                        DragDrop.DragOver="MenuList_DragOver"
+                        DragDrop.Drop="MenuList_Drop"
+                        ItemsSource="{Binding Menus}"
+                        PointerWheelChanged="MenuList_PointerWheelChanged"
+                        SelectedIndex="{Binding SelectedMenuIndex, Mode=TwoWay}">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Click="MenuAdd_Click" Header="新建菜单" />
+                                <Separator />
+                                <MenuItem Click="MenuRename_Click" Header="重命名菜单" />
+                                <MenuItem Click="MenuEditIcon_Click" Header="修改图标" />
+                                <MenuItem Click="MenuDelete_Click" Header="删除菜单" />
+                                <Separator />
+                                <MenuItem Click="MenuMoveUp_Click" Header="上移" />
+                                <MenuItem Click="MenuMoveDown_Click" Header="下移" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel
+                                    Margin="8,0,0,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal"
+                                    PointerPressed="MenuItem_PointerPressed"
+                                    Spacing="8">
+                                    <Path
+                                        Width="14"
+                                        Height="14"
+                                        Data="{Binding MenuGeometry}"
+                                        Fill="{Binding GeometryColor}"
+                                        Stretch="Uniform" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="#333"
+                                        Text="{Binding MenuName}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+
+                <!--  分隔条  -->
+                <GridSplitter
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Width="4"
+                    Background="Transparent"
+                    ResizeDirection="Columns" />
+
+                <!--  右侧图标区  -->
+                <ScrollViewer
+                    Grid.Row="1"
+                    Grid.Column="2"
+                    Background="#05000000"
+                    DragDrop.AllowDrop="True"
+                    DragDrop.DragOver="IconArea_DragOver"
+                    DragDrop.Drop="IconArea_Drop"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Click="IconAddUrl_Click" Header="添加URL项目..." />
+                            <MenuItem Click="IconAddCommand_Click" Header="添加执行命令..." />
+                            <MenuItem Click="IconAddSystem_Click" Header="添加系统功能..." />
+                            <MenuItem Click="IconAddFromFile_Click" Header="从文件添加..." />
+                            <Separator />
+                            <MenuItem Click="AddReminder_Click" Header="添加定时提醒..." />
+                            <MenuItem Click="ManageReminders_Click" Header="管理定时提醒..." />
+                        </ContextMenu>
+                    </ScrollViewer.ContextMenu>
+                    <Grid>
+                        <!-- 空菜单提示：当前菜单/搜索结果无图标时居中显示 -->
+                        <StackPanel
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding ShowEmptyHint}">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                FontSize="16"
+                                Foreground="#6B7280"
+                                Text="{Binding EmptyHintTitle}" />
+                            <TextBlock
+                                Margin="0,8,0,0"
+                                HorizontalAlignment="Center"
+                                FontSize="12"
+                                Foreground="#9AA5B1"
+                                Text="{Binding EmptyHintDetail}" />
+                        </StackPanel>
+                        <ItemsControl
+                        x:Name="IconGrid"
+                        Margin="10"
+                        ItemsSource="{Binding Icons}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemHeight="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImgPanelHeight}" ItemWidth="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImgPanelWidth}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:IconViewModel">
+                                <Button
+                                    Padding="0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Cursor="Hand"
+                                    DoubleTapped="Icon_DoubleTapped"
+                                    Loaded="IconButton_Loaded"
+                                    PointerPressed="Icon_PointerPressed"
+                                    Tapped="Icon_Tapped">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Click="IconAdmin_Click" Header="管理员方式运行" />
+                                            <MenuItem Click="IconOpenLocation_Click" Header="打开文件所在位置" />
+                                            <MenuItem Click="IconExplorerMenu_Click" Header="资源管理器菜单" />
+                                            <Separator />
+                                            <MenuItem Click="IconAddUrl_Click" Header="添加URL项目..." />
+                                            <MenuItem Click="IconAddCommand_Click" Header="添加执行命令..." />
+                                            <MenuItem Click="IconAddSystem_Click" Header="添加系统项目..." />
+                                            <Separator />
+                                            <MenuItem Click="IconProperty_Click" Header="属性..." />
+                                            <MenuItem Click="IconDelete_Click" Header="从列表移除" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                    <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
+                                        <Panel
+                                            Width="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImageWidth}"
+                                            Height="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImageWidth}">
+                                            <Panel IsVisible="{Binding !UseGeometryIcon}">
+                                                <Image
+                                                    Source="{Binding Bitmap}"
+                                                    Stretch="Uniform"
+                                                    IsVisible="{Binding !IconMaskBrush}" />
+                                                <Border
+                                                    Background="{Binding IconMaskBrush}"
+                                                    IsVisible="{Binding IconMaskBrush}">
+                                                    <Border.OpacityMask>
+                                                        <ImageBrush Source="{Binding Bitmap}" Stretch="Uniform" />
+                                                    </Border.OpacityMask>
+                                                </Border>
+                                            </Panel>
+                                            <Path
+                                                Data="{Binding Geometry}"
+                                                Fill="{Binding IconBrush}"
+                                                Stretch="Uniform"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding UseGeometryIcon}" />
+                                        </Panel>
+                                        <TextBlock
+                                            MaxWidth="100"
+                                            HorizontalAlignment="Center"
+                                            FontSize="11"
+                                            Foreground="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.TextColorBrush}"
+                                            IsVisible="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ShowIconTitle}"
+                                            Text="{Binding Name}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            HorizontalAlignment="Center"
+                                            FontSize="9"
+                                            Foreground="#E5484D"
+                                            IsVisible="{Binding IsPathMissing}"
+                                            Text="路径丢失" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </ScrollViewer>
+
+                <!--  搜索框（Ctrl+F 显示）  -->
+                <TextBox
+                    x:Name="SearchBox"
+                    Grid.Row="0"
+                    Grid.Column="2"
+                    Width="0"
+                    Height="30"
+                    Margin="0,0,80,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding SearchMode}"
+                    PlaceholderText="搜索图标..."
+                    Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                <!--  状态栏  -->
+                <TextBlock
+                    Grid.Row="1"
+                    Grid.Column="2"
+                    Margin="12,0,0,8"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Bottom"
+                    FontSize="11"
+                    Foreground="#888"
+                    IsHitTestVisible="False"
+                    Text="{Binding Status}" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GeekDesk.App.ReminderNotification"
+        Width="360" Height="290"
+        WindowStartupLocation="Manual"
+        CanResize="False"
+        SystemDecorations="None"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        Topmost="True">
+    <Border Margin="8" Background="{DynamicResource DialogBackgroundBrush}" CornerRadius="12" BoxShadow="0 6 28 2 #44000000">
+        <Grid RowDefinitions="Auto,*,Auto,Auto">
+            <!-- GEEKDESK 标题 -->
+            <Border Grid.Row="0" Background="#F0F7FF" CornerRadius="12,12,0,0" Padding="0,10">
+                <TextBlock Text="GEEKDESK" HorizontalAlignment="Center" FontSize="18" FontWeight="Bold"
+                           Foreground="#2E7D6F" FontStyle="Italic" />
+            </Border>
+
+            <!-- 提醒内容卡片 -->
+            <Border Grid.Row="1" Margin="14,12,14,0" Background="#FAFBFC" CornerRadius="8"
+                    BorderBrush="#E8EDF2" BorderThickness="1" Padding="16,12">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Name="TitleText" FontSize="15" FontWeight="SemiBold" Foreground="#2B3A4A" />
+                    <TextBlock x:Name="MsgText" TextWrapping="Wrap" FontSize="13" Foreground="#4A5B6C" />
+                    <Border BorderBrush="#EEF1F5" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                        <TextBlock x:Name="TimeText" FontSize="11" Foreground="#99A3B0" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 延迟提醒 -->
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="14,12,14,0"
+                        VerticalAlignment="Center">
+                <TextBox x:Name="DelayBox" Text="10" Width="56" Height="28" HorizontalContentAlignment="Center"
+                         VerticalContentAlignment="Center" />
+                <ComboBox x:Name="DelayUnit" Width="70" Height="28" SelectedIndex="0">
+                    <ComboBoxItem Content="分" />
+                    <ComboBoxItem Content="时" />
+                    <ComboBoxItem Content="天" />
+                </ComboBox>
+                <Button Content="延迟提醒" Height="28" Padding="10,0" Click="Delay_Click" />
+            </StackPanel>
+
+            <!-- 朕已阅 -->
+            <Button Grid.Row="3" x:Name="OkBtn" Content="朕已阅" Height="34" Margin="14,10,14,14"
+                    HorizontalAlignment="Stretch" Click="Ok_Click" />
+        </Grid>
+    </Border>
+</Window>

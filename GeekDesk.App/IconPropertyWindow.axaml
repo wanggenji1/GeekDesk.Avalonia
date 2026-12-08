@@ -1,0 +1,86 @@
+<Window
+    x:Class="GeekDesk.App.IconPropertyWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctl="using:GeekDesk.App.Controls"
+    Width="560"
+    Height="520"
+    Background="Transparent"
+    CanResize="False"
+    WindowDecorations="None"
+    WindowStartupLocation="CenterOwner">
+
+    <DockPanel LastChildFill="True">
+        <ctl:DialogTitleBar DockPanel.Dock="Top" HeaderText="图标属性" />
+        <Border
+            Padding="16"
+            Background="{DynamicResource DialogBackgroundBrush}"
+            CornerRadius="0,0,10,10">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" HorizontalAlignment="Right"
+                            Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="OkBtn" Width="80" Click="Ok_Click" Content="保存" />
+                    <Button Width="80" Click="Cancel_Click" Content="取消" />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="90,*" Margin="0,0,0,4">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="名称：" />
+                        <TextBox x:Name="NameBox" Grid.Column="1" Height="32" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" Margin="0,0,0,4">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="相对路径：" />
+                        <TextBox x:Name="PathBox" Grid.Column="1" Height="32" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" Margin="0,0,0,4">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="启动参数：" />
+                        <TextBox x:Name="ArgBox" Grid.Column="1" Height="32" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="90,*" Margin="0,4,0,4">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="图标：" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Border x:Name="IconPreviewBox" Width="40" Height="40" BorderBrush="#B7C9DA"
+                                    BorderThickness="1" CornerRadius="4">
+                                <Panel>
+                                    <Image x:Name="IconPreview" Stretch="Uniform" />
+                                    <Path x:Name="IconPreviewPath" Stretch="Uniform" Margin="6" IsVisible="False" />
+                                </Panel>
+                            </Border>
+                            <Button Click="ChooseIcon_Click" Content="更换..." />
+                            <Button Click="ChooseGeometry_Click" Content="字体图标..." />
+                            <Button Click="RestoreIcon_Click" Content="重置" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="90,*" Margin="0,4,0,4">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="颜色：" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBox x:Name="ColorBox" Width="110" Height="30" Watermark="纯色 #RRGGBB" />
+                            <Button Click="PickColor_Click" Content="选色..." />
+                            <CheckBox x:Name="GradientCheck" Content="渐变" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" Margin="0,0,0,4" IsVisible="{Binding #GradientCheck.IsChecked}">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="渐变色：" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBox x:Name="Grad1Box" Width="100" Height="30" Watermark="起始 #RRGGBB" />
+                            <Button Click="PickGrad1_Click" Content="选..." />
+                            <TextBox x:Name="Grad2Box" Width="100" Height="30" Watermark="结束 #RRGGBB" />
+                            <Button Click="PickGrad2_Click" Content="选..." />
+                            <ComboBox x:Name="GradDirBox" Width="90" SelectedIndex="0">
+                                <ComboBoxItem Content="水平" />
+                                <ComboBoxItem Content="垂直" />
+                                <ComboBoxItem Content="对角" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Margin="90,0,0,0" FontSize="11" Foreground="#888"
+                               Text="字体图标与渐变色对字体图标生效；位图可在设置颜色后按图标形状着色。" TextWrapping="Wrap" />
+
+                    <CheckBox x:Name="AdminBox" Margin="0,6,0,0" Content="始终以管理员方式运行" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</Window>

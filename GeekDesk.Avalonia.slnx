@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="DataCompatCheck/DataCompatCheck.csproj" />
+  <Project Path="GeekDesk.App/GeekDesk.App.csproj" />
+  <Project Path="GeekDesk.DataCompat/GeekDesk.DataCompat.csproj" />
+</Solution>

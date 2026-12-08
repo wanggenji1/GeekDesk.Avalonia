@@ -1,0 +1,39 @@
+<Window
+    x:Class="GeekDesk.App.TextInputWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctl="using:GeekDesk.App.Controls"
+    Width="360"
+    Height="220"
+    Background="Transparent"
+    CanResize="False"
+    WindowDecorations="None"
+    WindowStartupLocation="CenterOwner">
+
+    <DockPanel LastChildFill="True">
+        <ctl:DialogTitleBar DockPanel.Dock="Top" HeaderText="输入" />
+        <Border
+            Padding="16"
+            Background="{DynamicResource DialogBackgroundBrush}"
+            CornerRadius="0,0,10,10">
+            <StackPanel Spacing="12">
+                <TextBlock x:Name="Label" Text="请输入：" />
+                <TextBox x:Name="Input" />
+                <StackPanel
+                    HorizontalAlignment="Right"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        x:Name="OkBtn"
+                        Width="80"
+                        Click="Ok_Click"
+                        Content="确定" />
+                    <Button
+                        Width="80"
+                        Click="Cancel_Click"
+                        Content="取消" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </DockPanel>
+</Window>

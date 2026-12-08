@@ -1,0 +1,9 @@
+bin/
+obj/
+*.pdb
+*.user
+.vs/
+.vscode/
+*.suo
+_*/
+Data/

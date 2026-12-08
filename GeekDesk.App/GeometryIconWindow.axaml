@@ -1,0 +1,41 @@
+<Window
+    x:Class="GeekDesk.App.GeometryIconWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctl="using:GeekDesk.App.Controls"
+    x:CompileBindings="False"
+    Width="520" Height="460"
+    Background="Transparent"
+    CanResize="False"
+    WindowDecorations="None"
+    WindowStartupLocation="CenterOwner">
+    <DockPanel LastChildFill="True">
+        <ctl:DialogTitleBar DockPanel.Dock="Top" HeaderText="选择字体图标" />
+        <Border Padding="14" CornerRadius="0,0,10,10" Background="{DynamicResource DialogBackgroundBrush}">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" HorizontalAlignment="Right"
+                            Orientation="Horizontal" Spacing="8">
+                    <Button Click="Ok_Click" Content="确定" Width="80" />
+                    <Button Click="Cancel_Click" Content="取消" Width="80" />
+                </StackPanel>
+                <ListBox x:Name="IconList" SelectionMode="Single"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Width="90" Height="70" HorizontalAlignment="Center" Spacing="4">
+                                <Path Data="{Binding Path}" Fill="#2E7D6F" Stretch="Uniform"
+                                      Width="28" Height="28" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" FontSize="11" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</Window>

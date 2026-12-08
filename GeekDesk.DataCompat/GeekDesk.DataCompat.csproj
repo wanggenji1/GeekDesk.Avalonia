@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>GeekDesk</AssemblyName>
+    <RootNamespace>GeekDesk</RootNamespace>
+    <Version>2.5.1.5</Version>
+    <AssemblyVersion>2.5.1.5</AssemblyVersion>
+    <FileVersion>2.5.1.5</FileVersion>
+    <InformationalVersion>2.5.1.5</InformationalVersion>
+    <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+  </PropertyGroup>
+
+</Project>

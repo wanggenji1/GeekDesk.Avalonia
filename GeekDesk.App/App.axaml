@@ -1,0 +1,19 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:semi="clr-namespace:Semi.Avalonia;assembly=Semi.Avalonia"
+             xmlns:semicp="clr-namespace:Semi.Avalonia.ColorPicker;assembly=Semi.Avalonia.ColorPicker"
+             xmlns:ursa="clr-namespace:Ursa.Themes.Semi;assembly=Ursa.Themes.Semi"
+             x:Class="GeekDesk.App.App"
+             RequestedThemeVariant="Light">
+
+    <Application.Resources>
+        <!-- 弹窗统一纯白不透明背景：不跟随主界面渐变/淡化/图片，避免透出主界面内容 -->
+        <SolidColorBrush x:Key="DialogBackgroundBrush" Color="#FFFFFF" />
+    </Application.Resources>
+
+    <Application.Styles>
+        <semi:SemiTheme Locale="zh-CN" />
+        <semicp:ColorPickerSemiTheme />
+        <ursa:UrsaSemiTheme />
+    </Application.Styles>
+</Application>
