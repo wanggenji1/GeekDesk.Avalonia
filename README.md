@@ -97,3 +97,7 @@ dotnet publish GeekDesk.App/GeekDesk.App.csproj -c Release -r win-x64 --self-con
 - 原版 GeekDesk：<https://github.com/BookerLiu/GeekDesk>
 - 本项目仓库：<https://github.com/wanggenji1/GeekDesk.Avalonia>
 - 打包工具 SetupCraft：<https://github.com/OODD-DevNet/OODD.SetupCraft>
+
+## 开源协议
+
+本项目采用 [Apache License 2.0](LICENSE) 协议，详见仓库根目录的 `LICENSE` 文件。
