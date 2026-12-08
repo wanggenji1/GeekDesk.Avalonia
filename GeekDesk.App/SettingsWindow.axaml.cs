@@ -239,7 +239,20 @@ public partial class SettingsWindow : Window
         }
         catch { }
     }
-
+    private void GithubLink_Tapped2(object sender, TappedEventArgs e)
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "https://github.com/wanggenji1/GeekDesk.Avalonia",
+                UseShellExecute = true
+            };
+            System.Diagnostics.Process.Start(psi);
+        }
+        catch { }
+    }
+    
     private void OnClosing(object sender, CancelEventArgs e)
     {
         try

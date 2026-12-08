@@ -4,11 +4,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ctl="using:GeekDesk.App.Controls"
     xmlns:vm="using:GeekDesk.App.ViewModels"
-    Icon="avares://GeekDesk.App/Resources/geekdesk.ico"
     Width="720"
     Height="560"
     x:DataType="vm:MainViewModel"
     Background="Transparent"
+    Icon="avares://GeekDesk.App/Resources/geekdesk.ico"
     WindowDecorations="None"
     WindowStartupLocation="CenterOwner">
 
@@ -336,7 +336,10 @@
                                     LostFocus="HotkeyBox_LostFocus"
                                     PlaceholderText="默认 Alt+Alt"
                                     Text="{Binding RawConfig.HotkeyStr}" />
-                                <CheckBox Click="SettingImmediate_Click" Content="启用" IsChecked="{Binding RawConfig.EnableAppHotKey}" />
+                                <CheckBox
+                                    Click="SettingImmediate_Click"
+                                    Content="启用"
+                                    IsChecked="{Binding RawConfig.EnableAppHotKey}" />
                                 <Button Click="ApplyHotkey_Click" Content="应用热键" />
                                 <TextBlock Classes="settingHint" ToolTip.Tip="呼出面板的键盘快捷键。默认 Alt+Alt 连点两次，远程友好；输入完离开输入框或点“应用热键”即生效。" />
                             </StackPanel>
@@ -552,7 +555,7 @@
                             <TextBlock
                                 Cursor="Hand"
                                 Foreground="#12B7F5"
-                                Tapped="GithubLink_Tapped"
+                                Tapped="GithubLink_Tapped2"
                                 Text="https://github.com/wanggenji1/GeekDesk.Avalonia"
                                 TextDecorations="Underline" />
 
