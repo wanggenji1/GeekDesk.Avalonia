@@ -9,6 +9,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using Avalonia.Animation;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using GeekDesk.App.Services;
 using GeekDesk.App.ViewModels;
@@ -37,6 +39,12 @@ public partial class MainWindow : Window
             _store.ReadOnly = true;
         _vm = new MainViewModel(_store);
         DataContext = _vm;
+
+        // Avalonia 的 Button.OnPointerPressed 对左键会置 e.Handled=true，
+        // 绑在图标 Button 上的普通 PointerPressed 处理器根本收不到事件，拖拽从未启动。
+        // 因此在 ItemsControl 上以 handledEventsToo 接管冒泡事件（左侧菜单用 StackPanel 无此问题）。
+        IconGrid.AddHandler(InputElement.PointerPressedEvent, OnIconPointerPressed,
+            RoutingStrategies.Bubble, handledEventsToo: true);
 
         Title = "GeekDesk - " + dataPath;
         if (_vm.RawConfig.WindowWidth > 400) Width = _vm.RawConfig.WindowWidth;
@@ -104,10 +112,9 @@ public partial class MainWindow : Window
                     ShowSettingsFromTray,
                     ShowRemindersFromTray,
                     ExitApp,
-                    () => _vm.RawConfig.EnableAppHotKey != false
-                        ? "呼出方式：快捷键（点击切换为鼠标中键）"
-                        : "呼出方式：鼠标中键（点击切换为快捷键）",
-                    ToggleWakeMode);
+                    onBackup: BackupFromTray,
+                    onOpenDir: OpenAppDirFromTray,
+                    onRestart: () => ExitApp(restart: true));
                 bool ok = _nativeTray.Start();
                 _vm.Status = ok ? "托盘图标已启用" : "托盘初始化失败: Shell_NotifyIcon 返回 false";
                 TryLog("Windows 原生托盘 Start=" + ok + " IconSource=" + _nativeTray.LastIconSource + " IconFile=" + iconFile);
@@ -226,7 +233,8 @@ public partial class MainWindow : Window
     {
         // 对齐原版：失焦后关闭（LOST_FOCUS）。托盘菜单/设置弹窗等自身导致的失焦不隐藏。
         if (!_loaded || _exitRequested || !IsVisible || _suppressAutoHide) return;
-        if (_vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.LOST_FOCUS) return;
+        if (_vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.LOST_FOCUS
+            && _vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.BOTH) return;
         Hide();
         try { _vm.Save(); } catch { }
     }
@@ -251,7 +259,8 @@ public partial class MainWindow : Window
         }
         if (ok || failureReason == "启动失败")
         {
-            if (_vm.RawConfig.AppHideType == GeekDesk.Constant.AppHideType.START_EXE)
+            if (_vm.RawConfig.AppHideType == GeekDesk.Constant.AppHideType.START_EXE
+                || _vm.RawConfig.AppHideType == GeekDesk.Constant.AppHideType.BOTH)
             {
                 Hide();
                 try { _vm.Save(); } catch { }
@@ -282,6 +291,11 @@ public partial class MainWindow : Window
 
         // 启动时把用户保存的渐变色同步到全局弹窗背景资源（App.axaml 里是写死的默认值）。
         _vm.Config.ApplyDialogBackground();
+
+        // 开机自启：启动时按配置同步注册表 Run 项（原来只在设置窗口关闭时才写，
+        // 导致安装后从未打开设置的用户永远没有自启项）。
+        try { AutostartService.Apply(_vm.RawConfig.SelfStartUp); }
+        catch (Exception ex) { TryLog("开机自启同步失败: " + ex.Message); }
 
         // 托盘在窗口真正打开后初始化：过早创建在部分桌面环境会被系统吞掉。
         SetupTray();
@@ -501,23 +515,16 @@ public partial class MainWindow : Window
             TryLog("待办热键已注册: " + _vm.RawConfig.ToDoHotkeyStr);
         }
 
-        // 鼠标中键钩子：远程会话（RDP 标志）或检测到第三方远程软件进程时强制禁用。
+        // 鼠标中键钩子：与键盘热键并行，由用户设置项独立控制，不再按远程环境强制禁用。
         _middleHook?.Dispose();
         _middleHook = null;
-        bool remote = MouseMiddleHook.IsRemoteSession;
-        string rcProc = MouseMiddleHook.DetectedRemoteControlProcess();
-        bool riskyRemote = remote || rcProc != null;
-        if (_vm.RawConfig.MouseMiddleShow != false && !riskyRemote)
+        if (_vm.RawConfig.MouseMiddleShow != false)
         {
-            _middleHook = new MouseMiddleHook(() => ToggleVisible());
+            // 用钩子事件自带的鼠标坐标（中键按下的真实位置），不要在 UI 线程事后读 GetCursorPos：
+            // 远程虚拟显示下后者可能返回 (0,0)，导致窗口被夹到工作区顶部。
+            _middleHook = new MouseMiddleHook((x, y) => ToggleVisible(cursorX: x, cursorY: y));
             _middleHook.Start();
-            TryLog("鼠标中键钩子已启用（本地会话，未检测到远程控制软件）");
-        }
-        else if (_vm.RawConfig.MouseMiddleShow != false && riskyRemote)
-        {
-            string reason = remote ? "系统远程会话(RDP)" : "检测到远程控制软件进程: " + rcProc;
-            TryLog("远程风险环境（" + reason + "）：已禁用鼠标中键低级钩子以避免阻塞远程控制通道，请用热键 " + hotkey + " 或托盘呼出");
-            _vm.Status = "远程环境：中键呼出已禁用，请用热键 " + hotkey;
+            TryLog("鼠标中键钩子已启用（由用户配置控制，鼠标位置居中呼出）");
         }
         else
         {
@@ -541,7 +548,7 @@ public partial class MainWindow : Window
     /// <summary>是否启用窗口显隐动画：设置项开启且未处于性能模式（性能模式强制关动画以省资源）。</summary>
     private bool WindowAnimationEnabled => _vm.RawConfig.AppAnimation && !_vm.Config.PMModel;
 
-    private void ToggleVisible(bool centerOnScreen = false)
+    private void ToggleVisible(bool centerOnScreen = false, bool centerAtCursor = false, int? cursorX = null, int? cursorY = null)
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
@@ -570,7 +577,9 @@ public partial class MainWindow : Window
             // 鼠标中键、托盘呼出保持原语义（跟随鼠标或沿用上次位置）。
             if (centerOnScreen)
                 CenterOnScreen();
-            else if (_vm.RawConfig.FollowMouse)
+            else if (cursorX.HasValue && cursorY.HasValue)
+                CenterAtCursor(cursorX.Value, cursorY.Value);
+            else if (centerAtCursor || _vm.RawConfig.FollowMouse)
                 CenterAtCursor();
 
             // ⚠ Avalonia Activate() 对 ShowInTaskbar=False 的无边框透明窗在部分会话只激活内部状态，
@@ -583,30 +592,30 @@ public partial class MainWindow : Window
         });
     }
 
-    /// <summary>显示淡入：0→1，共 6 帧约 120ms。结束强制 Opacity=1 防止远程合成残留半透明空气墙。</summary>
+    /// <summary>显示淡入：0→1，共 8 帧约 240ms。结束强制 Opacity=1 防止远程合成残留半透明空气墙。</summary>
     private async void FadeIn()
     {
         try
         {
-            for (int i = 1; i <= 6; i++)
+            for (int i = 1; i <= 8; i++)
             {
-                Opacity = i / 6.0;
-                await Task.Delay(20);
+                Opacity = i / 8.0;
+                await Task.Delay(30);
             }
         }
         catch { }
         finally { Opacity = 1; }
     }
 
-    /// <summary>隐藏淡出：1→0，共 6 帧约 120ms，结束后 Hide 并复位 Opacity。</summary>
+    /// <summary>隐藏淡出：1→0，共 8 帧约 240ms，结束后 Hide 并复位 Opacity。</summary>
     private async void FadeOutThenHide()
     {
         try
         {
-            for (int i = 5; i >= 0; i--)
+            for (int i = 7; i >= 0; i--)
             {
-                Opacity = i / 6.0;
-                await Task.Delay(20);
+                Opacity = i / 8.0;
+                await Task.Delay(30);
             }
         }
         catch { }
@@ -625,46 +634,61 @@ public partial class MainWindow : Window
             var screen = Screens.Primary ?? Screens.ScreenFromWindow(this);
             if (screen == null) return;
             var area = screen.WorkingArea;
-            int x = (int)Math.Round(area.X + (area.Width - Width) / 2.0);
-            int y = (int)Math.Round(area.Y + (area.Height - Height) / 2.0);
+            // Width/Height 为 DIP，WorkingArea 为物理像素，居中必须按缩放换算。
+            double scale = screen.Scaling;
+            int x = (int)Math.Round(area.X + (area.Width - Width * scale) / 2.0);
+            int y = (int)Math.Round(area.Y + (area.Height - Height * scale) / 2.0);
             Position = new PixelPoint(x, y);
             TryLog("键盘唤醒居中到屏幕中心: Position=" + Position);
         }
         catch (Exception ex) { TryLog("键盘唤醒居中失败: " + ex); }
     }
 
-    /// <summary>把窗口中心对齐到当前鼠标位置，并确保在屏幕可视范围内。</summary>
-    private void CenterAtCursor()
+    /// <summary>把窗口中心对齐到鼠标物理坐标（中键钩子事件坐标），并确保在鼠标所在屏幕的工作区内。</summary>
+    private void CenterAtCursor(int? eventX = null, int? eventY = null)
     {
         try
         {
             double cursorX, cursorY;
-            if (OperatingSystem.IsWindows() && TryGetCursorPos(out int wx, out int wy))
+            if (eventX.HasValue && eventY.HasValue)
+            {
+                cursorX = eventX.Value;
+                cursorY = eventY.Value;
+            }
+            else if (OperatingSystem.IsWindows() && TryGetCursorPos(out int wx, out int wy))
             {
                 cursorX = wx;
                 cursorY = wy;
             }
             else
             {
-                var screen = Screens.ScreenFromWindow(this);
-                if (screen == null) return;
-                var a = screen.WorkingArea;
-                cursorX = a.X + a.Width / 2.0;
-                cursorY = a.Y + a.Height / 2.0;
+                var fallback = Screens.Primary ?? Screens.ScreenFromWindow(this);
+                if (fallback == null) return;
+                var fa = fallback.WorkingArea;
+                cursorX = fa.X + fa.Width / 2.0;
+                cursorY = fa.Y + fa.Height / 2.0;
             }
 
-            double x = cursorX - Width / 2;
-            double y = cursorY - Height / 2;
-            var scr = Screens.ScreenFromWindow(this);
+            // 关键：Position / WorkingArea 是物理像素，Width / Height 是 DIP。
+            // 旧版直接相减，在 125%/150% 缩放下偏移半个窗口并被夹到工作区顶部（"顶着屏幕顶部"）。
+            var scr = Screens.ScreenFromPoint(new PixelPoint((int)Math.Round(cursorX), (int)Math.Round(cursorY)))
+                      ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
+            double scale = scr?.Scaling ?? 1.0;
+            double physW = Width * scale;
+            double physH = Height * scale;
+            double x = cursorX - physW / 2;
+            double y = cursorY - physH / 2;
             if (scr != null)
             {
                 var area = scr.WorkingArea;
-                x = Math.Max(area.X, Math.Min(x, area.X + area.Width - Width));
-                y = Math.Max(area.Y, Math.Min(y, area.Y + area.Height - Height));
+                x = Math.Max(area.X, Math.Min(x, area.X + area.Width - physW));
+                y = Math.Max(area.Y, Math.Min(y, area.Y + area.Height - physH));
             }
-            Position = new PixelPoint((int)x, (int)y);
+            Position = new PixelPoint((int)Math.Round(x), (int)Math.Round(y));
+            TryLog("[CursorWake] cursor=(" + (int)cursorX + "," + (int)cursorY + ") scale=" + scale
+                  + " size=(" + (int)physW + "x" + (int)physH + ") pos=" + Position);
         }
-        catch { }
+        catch (Exception ex) { TryLog("[CursorWake] 居中失败: " + ex); }
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -730,6 +754,45 @@ public partial class MainWindow : Window
 
     private void ShowRemindersFromTray() => ShowDialogFromTray(new ReminderManagerWindow(_vm), "定时提醒");
 
+    /// <summary>托盘右键「备份数据库」：备份到软件目录，文件名带时间戳。</summary>
+    private void BackupFromTray()
+    {
+        try
+        {
+            string dir = AppContext.BaseDirectory;
+            string target = System.IO.Path.Combine(dir, DataStore.DefaultBackupFileName + ".dat");
+            if (DataStore.Backup(DataStore.DefaultDataPath, target, out string error))
+            {
+                _vm.Status = "数据库已备份：" + target;
+                ToastHelper.Show(this, "数据库已备份到软件目录");
+            }
+            else
+            {
+                _vm.Status = "备份失败：" + error;
+                ToastHelper.Show(this, "备份失败：" + error, isError: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _vm.Status = "备份失败：" + ex.Message;
+            ToastHelper.Show(this, "备份失败：" + ex.Message, isError: true);
+        }
+    }
+
+    /// <summary>托盘右键「打开软件目录」：在资源管理器中打开 exe 所在目录。</summary>
+    private void OpenAppDirFromTray()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = AppContext.BaseDirectory,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex) { _vm.Status = "打开软件目录失败：" + ex.Message; }
+    }
+
     private void OnClosing(object sender, CancelEventArgs e)
     {
         if (!_exitRequested)
@@ -763,10 +826,57 @@ public partial class MainWindow : Window
         try { _vm.Save(); } catch { }
     }
 
-    private void ExitApp()
+    private void ExitApp() => ExitApp(restart: false);
+
+    /// <summary>退出或重启：托盘回调可能不在 UI 线程，统一切 UI 线程；先摘托盘再 Close，超时强制退出兜底。</summary>
+    private void ExitApp(bool restart)
     {
-        _exitRequested = true;
-        Close();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _exitRequested = true;
+            try { _nativeTray?.Dispose(); _nativeTray = null; } catch { }
+            try { _tray?.Dispose(); _tray = null; } catch { }
+            try { Close(); } catch { }
+        });
+
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(1200); // 给主窗口/托盘清理留时间，确保单实例 mutex 释放
+            if (restart)
+            {
+                try
+                {
+                    string exe = Environment.ProcessPath;
+                    if (!string.IsNullOrEmpty(exe) && System.IO.File.Exists(exe))
+                    {
+                        var psi = new System.Diagnostics.ProcessStartInfo(exe)
+                        {
+                            UseShellExecute = true,
+                            WorkingDirectory = AppContext.BaseDirectory
+                        };
+                        System.Diagnostics.Process.Start(psi);
+                    }
+                }
+                catch { }
+            }
+            await Task.Delay(300);
+            try { Environment.Exit(0); } catch { }
+        });
+    }
+
+    /// <summary>导入旧版数据后，刷新主窗口的配置/尺寸等由 Data 驱动的绑定。</summary>
+    public void RefreshAllAfterImport()
+    {
+        try
+        {
+            if (_vm.RawConfig.WindowWidth > 400) Width = _vm.RawConfig.WindowWidth;
+            if (_vm.RawConfig.WindowHeight > 300) Height = _vm.RawConfig.WindowHeight;
+            Topmost = _vm.Config.AlwaysTopmost;
+            ApplyVisualSettings();
+            ApplyWakeupBindings();
+            _vm.RefreshAllBitmaps();
+        }
+        catch { }
     }
 
     /// <summary>供 App 层 ShutdownRequested（系统关机/注销）调用，确保能真正退出而不被托盘拦截。</summary>
@@ -847,27 +957,43 @@ public partial class MainWindow : Window
     }
 
     // ---- 菜单右键 ----
-    // ContextMenu 挂在 ListBox 上，MenuItem 的 DataContext 是 MainViewModel 而非 MenuInfo，
-    // 因此右键按下时先记住目标项，供菜单项点击时取用。
-    private MenuInfo _contextMenuTarget;
-
+    // 用户约定：右键菜单的操作对象 = 当前选中的那个菜单。
+    // 不再维护独立的右键目标状态（旧 _contextMenuTarget 会被拖拽/左键污染，导致改错/删错菜单）。
     private MenuInfo MenuFromSender(object sender)
     {
-        var c = sender as Control;
+        var menu = MenuList.SelectedItem as MenuInfo;
+        return menu != null && _vm.Menus.Contains(menu) ? menu : null;
+    }
+
+    /// <summary>
+    /// 右键在某条菜单上时先让它成为选中项，随后右键菜单的操作对象即这个选中项。
+    /// 右键落在空白处时保持原选中项不变，不另造目标。
+    /// </summary>
+    private void MenuList_PointerPressed(object sender, PointerPressedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(MenuList);
+        if (!point.Properties.IsRightButtonPressed) return;
+
+        var c = e.Source as Control;
         while (c != null)
         {
-            if (c.DataContext is MenuInfo m) return m;
+            if (c is ListBoxItem li && li.DataContext is MenuInfo mi)
+            {
+                MenuList.SelectedItem = mi;
+                return;
+            }
             c = c.Parent as Control;
         }
-        if (_contextMenuTarget != null) return _contextMenuTarget;
-        return MenuList.SelectedItem as MenuInfo;
     }
 
     private async void MenuAdd_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new TextInputWindow("新建菜单", "");
-        string name = await DialogHelper.Show<string>(dlg, this);
-        var menu = _vm.AddMenu(name);
+        string? name = await DialogHelper.Show<string>(dlg, this);
+        // 取消（返回 null）或空名时不能创建：AddMenu 会把 null 兜底成「新建菜单」，
+        // 旧代码不判断就直接添加，所以点取消也会多出一个菜单。
+        if (string.IsNullOrWhiteSpace(name)) return;
+        _vm.AddMenu(name);
         // 新建后选中并滚动到最后
         MenuList.SelectedIndex = _vm.Menus.Count - 1;
     }
@@ -911,7 +1037,7 @@ public partial class MainWindow : Window
     private void MenuMoveDown_Click(object sender, RoutedEventArgs e) => _vm.MoveMenu(MenuFromSender(sender), false);
 
     // ---- 图标右键 ----
-    private IconViewModel IconFromSender(object sender)
+    private IconViewModel? IconFromSender(object? sender)
     {
         var c = sender as Control;
         while (c != null)
@@ -1050,17 +1176,74 @@ public partial class MainWindow : Window
 
     // ---- 图标拖拽排序 + 从文件夹拖入添加图标 ----
     private const string IconDragPrefix = "icon-index:";
+    private int _dragFromIndex = -1;
+    private int _dragHoverIndex = -1;
+
+    private System.Collections.Generic.List<Button> IconButtons() =>
+        IconGrid.GetVisualDescendants().OfType<Button>().ToList();
+
+    private static void EnsureOpacityTransition(Animatable target)
+    {
+        target.Transitions ??= new Transitions();
+        if (!target.Transitions.OfType<DoubleTransition>().Any(t => t.Property == Visual.OpacityProperty))
+            target.Transitions.Add(new DoubleTransition
+            {
+                Property = Visual.OpacityProperty,
+                Duration = TimeSpan.FromMilliseconds(130)
+            });
+    }
+
+    private static void ResetIconButtonVisual(Button btn)
+    {
+        btn.Opacity = 1;
+        btn.RenderTransform = null;
+        btn.BorderThickness = new Thickness(0);
+        btn.BorderBrush = null;
+    }
+
+    private void ClearIconDragFeedback()
+    {
+        foreach (var btn in IconButtons()) ResetIconButtonVisual(btn);
+        _dragHoverIndex = -1;
+    }
+
+    /// <summary>拖拽时高亮目标图标、淡化源图标（带淡入淡出过渡，接近手机 App 拖拽反馈）。</summary>
+    private void ApplyIconDragFeedback(int target)
+    {
+        var buttons = IconButtons();
+        if (_dragHoverIndex >= 0 && _dragHoverIndex < buttons.Count)
+            ResetIconButtonVisual(buttons[_dragHoverIndex]);
+
+        if (_dragFromIndex >= 0 && _dragFromIndex < buttons.Count && _dragFromIndex != target)
+        {
+            var src = buttons[_dragFromIndex];
+            EnsureOpacityTransition(src);
+            src.Opacity = 0.4;
+        }
+        if (target >= 0 && target < buttons.Count)
+        {
+            var dst = buttons[target];
+            EnsureOpacityTransition(dst);
+            dst.Opacity = 1;
+            dst.RenderTransform = new ScaleTransform(1.08, 1.08);
+            dst.BorderThickness = new Thickness(2);
+            dst.BorderBrush = new SolidColorBrush(Color.FromRgb(0x12, 0xB7, 0xF5));
+        }
+        _dragHoverIndex = target;
+    }
 
     /// <summary>图标项按下即启动拖拽，携带当前图标在列表中的索引（对齐左侧菜单拖拽范式）。</summary>
-    private async void Icon_PointerPressed(object sender, PointerPressedEventArgs e)
+    private async void OnIconPointerPressed(object sender, PointerPressedEventArgs e)
     {
         // 搜索模式下 Icons 是跨菜单过滤结果，索引与 CurrentMenu.IconList 不对应，禁止排序。
         if (_vm.SearchMode) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        var vm = IconFromSender(sender);
+        // 事件在 ItemsControl 上接管，sender 是容器；目标图标必须从原始事件源向上找。
+        var vm = IconFromSender(e.Source);
         if (vm == null) return;
         int from = _vm.Icons.IndexOf(vm);
         if (from < 0) return;
+        _dragFromIndex = from;
 
         // 必须在 PointerPressed 内直接 await，绝不保存事件参数到字段复用（native 崩溃）。
         try
@@ -1077,18 +1260,25 @@ public partial class MainWindow : Window
         if (e.DataTransfer.Contains(DataFormat.File))
         {
             e.DragEffects = DragDropEffects.Copy;
+            ClearIconDragFeedback();
             return;
         }
         // 仅接受本程序发出的图标索引文本，避免外部文本误触发排序。
-        string s = e.DataTransfer.TryGetText();
-        e.DragEffects = !string.IsNullOrWhiteSpace(s) && s.StartsWith(IconDragPrefix, StringComparison.Ordinal)
-            ? DragDropEffects.Move : DragDropEffects.None;
+        string? s = e.DataTransfer.TryGetText();
+        bool isIconDrag = !string.IsNullOrWhiteSpace(s) && s.StartsWith(IconDragPrefix, StringComparison.Ordinal);
+        e.DragEffects = isIconDrag ? DragDropEffects.Move : DragDropEffects.None;
+        if (!isIconDrag) { ClearIconDragFeedback(); return; }
+
+        int target = IconIndexAtPosition(e.GetPosition(IconGrid));
+        if (target != _dragHoverIndex) ApplyIconDragFeedback(target);
     }
+
+    private void IconArea_DragLeave(object sender, DragEventArgs e) => ClearIconDragFeedback();
 
     private void IconArea_Drop(object sender, DragEventArgs e)
     {
         // 图标排序：解析 "icon-index:N"，按落点计算目标索引并移动。
-        string s = e.DataTransfer.TryGetText();
+        string? s = e.DataTransfer.TryGetText();
         if (!string.IsNullOrWhiteSpace(s) && s.StartsWith(IconDragPrefix, StringComparison.Ordinal))
         {
             e.Handled = true;
@@ -1096,9 +1286,22 @@ public partial class MainWindow : Window
                 && from >= 0 && from < _vm.Icons.Count)
             {
                 int target = IconIndexAtPosition(e.GetPosition(IconGrid));
+                ClearIconDragFeedback();
                 if (target >= 0 && target != from)
+                {
                     _vm.MoveIcon(from, target);
+                    // 落位反馈：被移动的图标淡入一下（Opacity 过渡已预置在按钮上）。
+                    var buttons = IconButtons();
+                    if (target < buttons.Count)
+                    {
+                        var landed = buttons[target];
+                        EnsureOpacityTransition(landed);
+                        landed.Opacity = 0.35;
+                        Avalonia.Threading.Dispatcher.UIThread.Post(() => landed.Opacity = 1);
+                    }
+                }
             }
+            _dragFromIndex = -1;
             return;
         }
 
@@ -1115,23 +1318,38 @@ public partial class MainWindow : Window
         _vm.AddFiles(paths);
     }
 
-    /// <summary>按落点坐标算出 WrapPanel 中图标的目标索引；落在空白处返回末尾。</summary>
+    /// <summary>
+    /// 按落点找最近的图标 cell 作为目标索引。
+    /// 旧实现只在指针精确落在 Button 矩形内才命中，落在图标间隙/首行上方会一律判成末尾，
+    /// 导致「第二行往上拖」被当成追加到末尾（表现为拖不上去）。
+    /// </summary>
     private int IconIndexAtPosition(Point pos)
     {
-        if (IconGrid.Items.Count == 0) return -1;
-        int i = 0;
-        foreach (var c in IconGrid.GetVisualDescendants().OfType<Button>())
+        int count = IconGrid.Items.Count;
+        if (count <= 0) return -1;
+        var buttons = IconButtons();
+        if (buttons.Count == 0) return count - 1;
+
+        double best = double.MaxValue;
+        int bestIndex = -1;
+        for (int i = 0; i < buttons.Count && i < count; i++)
         {
-            var b = c.Bounds;
-            if (pos.X >= b.X && pos.X <= b.X + b.Width && pos.Y >= b.Y && pos.Y <= b.Y + b.Height)
-                return i;
-            i++;
+            Point origin;
+            try { origin = buttons[i].TranslatePoint(new Point(0, 0), IconGrid) ?? buttons[i].Bounds.Position; }
+            catch { origin = buttons[i].Bounds.Position; }
+            double cx = origin.X + buttons[i].Bounds.Width / 2;
+            double cy = origin.Y + buttons[i].Bounds.Height / 2;
+            double dx = pos.X - cx;
+            double dy = pos.Y - cy;
+            double d = dx * dx + dy * dy;
+            if (d < best) { best = d; bestIndex = i; }
         }
-        // 落在图标之间的空白：追加到末尾
-        return IconGrid.Items.Count - 1;
+        return bestIndex >= 0 ? bestIndex : count - 1;
     }
 
     // ---- 菜单拖拽排序 ----
+    private const string MenuDragPrefix = "menu-index:";
+
     private async void MenuItem_PointerPressed(object sender, PointerPressedEventArgs e)
     {
         var c = sender as Control;
@@ -1142,7 +1360,6 @@ public partial class MainWindow : Window
             c = c.Parent as Control;
         }
         if (target == null) return;
-        _contextMenuTarget = target;
 
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         int from = _vm.Menus.IndexOf(target);
@@ -1153,7 +1370,8 @@ public partial class MainWindow : Window
         try
         {
             var dt = new DataTransfer();
-            dt.Add(DataTransferItem.CreateText(from.ToString()));
+            // 带前缀，避免外部文本（如任意数字）被误判成菜单索引导致乱排。
+            dt.Add(DataTransferItem.CreateText(MenuDragPrefix + from));
             await DragDrop.DoDragDropAsync(e, dt, DragDropEffects.Move);
         }
         catch { }
@@ -1165,52 +1383,101 @@ public partial class MainWindow : Window
         // 不再手动保存/复用 PointerPressed 事件参数——那会在 0xc0000005 native 回调崩溃。
     }
 
-    /// <summary>滚轮上下切换菜单（对齐原版 GeekDesk）：delta.Y>0 向上、&lt;0 向下，切换后选中并滚动到可见。</summary>
-    private void MenuList_PointerWheelChanged(object sender, PointerWheelEventArgs e)
+    /// <summary>
+    /// 滚轮上下切换菜单（对齐原版 GeekDesk）：delta.Y&gt;0 向上、&lt;0 向下，循环切换——
+    /// 最后一个继续往下回到第一个，第一个继续往上回到最后一个；触控板高分辨率 Delta 按符号只走一步。
+    /// </summary>
+    private void CycleMenuByWheel(double deltaY)
     {
-        if (_vm.Menus.Count == 0) return;
-        double dy = e.Delta.Y;
-        if (Math.Abs(dy) < 0.001) return;
-        e.Handled = true;
-        int cur = _vm.SelectedMenuIndex;
-        if (cur < 0) cur = 0;
-        // 每格滚轮移动一项；触控板高分辨率 Delta 可能很大，按符号取一步避免跳多项。
-        int next = cur + (dy > 0 ? -1 : 1);
-        next = Math.Max(0, Math.Min(_vm.Menus.Count - 1, next));
+        if (_vm.Menus.Count == 0 || Math.Abs(deltaY) < 0.001) return;
+        int count = _vm.Menus.Count;
+        int cur = _vm.SelectedMenuIndex < 0 ? 0 : _vm.SelectedMenuIndex;
+        int next = (cur + (deltaY > 0 ? -1 : 1) + count) % count;
         if (next == cur) return;
         _vm.SelectedMenuIndex = next;
         MenuList.ScrollIntoView(next);
     }
 
+    private void MenuList_PointerWheelChanged(object sender, PointerWheelEventArgs e)
+    {
+        e.Handled = true;
+        CycleMenuByWheel(e.Delta.Y);
+    }
+
+    /// <summary>
+    /// 右侧图标区滚轮同样切换菜单，但不标记 Handled——让 ScrollViewer 继续滚动图标内容，
+    /// 实现"切菜单 + 滚图标"两者兼容；图标不足以滚动时自然只剩切菜单。
+    /// </summary>
+    private void IconArea_PointerWheelChanged(object sender, PointerWheelEventArgs e)
+    {
+        CycleMenuByWheel(e.Delta.Y);
+    }
+
     private void MenuList_DragOver(object sender, DragEventArgs e)
     {
-        e.DragEffects = e.DataTransfer.Contains(DataFormat.Text)
-            ? DragDropEffects.Move : DragDropEffects.None;
+        string? s = e.DataTransfer.TryGetText();
+        bool isMenuDrag = !string.IsNullOrWhiteSpace(s) && s.StartsWith(MenuDragPrefix, StringComparison.Ordinal);
+        e.DragEffects = isMenuDrag ? DragDropEffects.Move : DragDropEffects.None;
+    }
+
+    /// <summary>从 Drop 事件源向上找 ListBoxItem，直接取数据索引（比坐标换算可靠）。</summary>
+    private int IndexFromDropSource(object? source)
+    {
+        var c = source as Control;
+        while (c != null)
+        {
+            if (c is ListBoxItem li)
+            {
+                int idx = MenuList.IndexFromContainer(li);
+                return idx >= 0 ? idx : -1;
+            }
+            c = c.Parent as Control;
+        }
+        return -1;
     }
 
     private void MenuList_Drop(object sender, DragEventArgs e)
     {
-        // 只处理菜单项索引文本（外部拖入的文件不含 Text，不受影响）
-        string s = e.DataTransfer.TryGetText();
-        if (string.IsNullOrWhiteSpace(s)) return;
+        // 只处理本程序发出的菜单索引文本，外部拖入的文本/文件一律不碰。
+        string? s = e.DataTransfer.TryGetText();
+        if (string.IsNullOrWhiteSpace(s) || !s.StartsWith(MenuDragPrefix, StringComparison.Ordinal)) return;
         e.Handled = true;
-        int target = IndexAtPosition(e.GetPosition(MenuList));
-        if (target < 0) return;
-        if (int.TryParse(s, out int from) && from >= 0 && from < _vm.Menus.Count && from != target)
-            _vm.MoveMenuToIndex(from, target);
+        if (int.TryParse(s.Substring(MenuDragPrefix.Length), out int from)
+            && from >= 0 && from < _vm.Menus.Count)
+        {
+            int target = IndexFromDropSource(e.Source);
+            int sourceTarget = target;
+            if (target < 0) target = IndexAtPosition(e.GetPosition(MenuList));
+            TryLog("[MenuDrag] from=" + from + " target=" + target + " bySource=" + sourceTarget
+                   + " src=" + (e.Source?.GetType().Name ?? "null") + " count=" + _vm.Menus.Count);
+            if (target >= 0 && target != from)
+                _vm.MoveMenuToIndex(from, target);
+        }
     }
 
+    /// <summary>
+    /// 按落点找最近的菜单行作为目标索引。
+    /// 用 ContainerFromIndex 逐项取容器（而非 GetVisualDescendants 的顺序），
+    /// 避免虚拟化/滚动后可视树顺序与数据索引不一致；坐标统一 TranslatePoint 到 MenuList 坐标系。
+    /// </summary>
     private int IndexAtPosition(Point pos)
     {
-        if (MenuList.Items.Count == 0) return -1;
-        int i = 0;
-        foreach (var c in MenuList.GetVisualDescendants().OfType<ListBoxItem>())
+        int count = MenuList.Items.Count;
+        if (count <= 0) return -1;
+
+        double best = double.MaxValue;
+        int bestIndex = -1;
+        for (int i = 0; i < count; i++)
         {
-            var b = c.Bounds;
-            if (pos.Y >= b.Y && pos.Y <= b.Y + b.Height) return i;
-            i++;
+            if (MenuList.ContainerFromIndex(i) is not Control container) continue;
+            Point origin;
+            try { origin = container.TranslatePoint(new Point(0, 0), MenuList) ?? container.Bounds.Position; }
+            catch { origin = container.Bounds.Position; }
+            double cy = origin.Y + container.Bounds.Height / 2;
+            double d = Math.Abs(pos.Y - cy);
+            if (d < best) { best = d; bestIndex = i; }
         }
-        return -1;
+        return bestIndex >= 0 ? bestIndex : count - 1;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

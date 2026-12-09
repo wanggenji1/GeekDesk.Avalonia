@@ -13,7 +13,7 @@ public partial class ReminderWindow : Window
     public ReminderWindow()
     {
         InitializeComponent();
-        TimeBox.Text = DateTime.Now.AddHours(1).ToString("yyyy-MM-dd HH:mm:ss");
+        SetPickerTime(DateTime.Now.AddHours(1));
         CronBox.Text = "0 0 12 * * ?";
         SetTimeRadio.IsCheckedChanged += (_, _) => { if (SetTimeRadio.IsChecked == true) SwitchMode(true); };
         CronRadio.IsCheckedChanged += (_, _) => { if (CronRadio.IsChecked == true) SwitchMode(false); };
@@ -25,13 +25,29 @@ public partial class ReminderWindow : Window
     {
         TitleBox.Text = info.Title;
         MsgBox.Text = info.Msg;
-        TimeBox.Text = info.ExeTime;
+        if (ReminderService.ParseTime(info.ExeTime, out var exeTime))
+            SetPickerTime(exeTime);
+        else
+            SetPickerTime(DateTime.Now.AddHours(1));
         CronBox.Text = info.Cron;
         bool isCron = info.ExecType == TodoTaskExecType.CRON;
         CronRadio.IsChecked = isCron;
         SetTimeRadio.IsChecked = !isCron;
         SwitchMode(!isCron);
         if (isCron) RefreshCronPreview();
+    }
+
+    /// <summary>把日期/时间选择器的当前值预填为指定时间。</summary>
+    private void SetPickerTime(DateTime dt)
+    {
+        DateTimeBox.SelectedDate = dt;
+    }
+
+    /// <summary>Ursa DateTimePicker 的 SelectedDate 本身含时间部分，直接格式化回提醒服务契约。</summary>
+    private string GetPickerTime()
+    {
+        var dt = DateTimeBox.SelectedDate ?? DateTime.Now;
+        return dt.ToString("yyyy-MM-dd HH:mm:ss");
     }
 
     private void SwitchMode(bool setTime)
@@ -98,10 +114,10 @@ public partial class ReminderWindow : Window
         }
         else
         {
-            exeTime = TimeBox.Text?.Trim();
+            exeTime = GetPickerTime();
             if (!ReminderService.ParseTime(exeTime, out _))
             {
-                HintText.Text = "时间格式无效，应为 yyyy-MM-dd HH:mm:ss";
+                HintText.Text = "请选择有效的日期和时间";
                 return;
             }
             type = TodoTaskExecType.SET_TIME;

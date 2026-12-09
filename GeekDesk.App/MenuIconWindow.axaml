@@ -18,9 +18,8 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="颜色：" Width="50" VerticalAlignment="Center" />
                         <TextBox x:Name="ColorBox" Width="140" Text="#333333" />
-                        <TextBlock Text="SVG 路径（留空则用列表选中项）：" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        <Button Content="选择..." Click="PickColor_Click" />
                     </StackPanel>
-                    <TextBox x:Name="CustomBox" Height="28" PlaceholderText="留空则使用选中图标" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                         <Button x:Name="OkBtn" Content="确定" Width="80" Click="Ok_Click" />
                         <Button Content="取消" Width="80" Click="Cancel_Click" />
@@ -49,22 +48,12 @@
 
                     <TabItem Header="自定义图标">
                         <DockPanel LastChildFill="True">
-                            <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
-                                <Grid ColumnDefinitions="100,*">
-                                    <TextBlock Grid.Column="0" Text="SVG 图标地址：" VerticalAlignment="Center" />
-                                    <TextBox Grid.Column="1" x:Name="SvgUrlBox" Height="28"
-                                             PlaceholderText="iconfont.js 地址（含 &lt;svg&gt;&lt;symbol&gt;）" />
-                                </Grid>
-                                <Grid ColumnDefinitions="100,*">
-                                    <TextBlock Grid.Column="0" Text="JSON 配置地址：" VerticalAlignment="Center" />
-                                    <TextBox Grid.Column="1" x:Name="JsonUrlBox" Height="28"
-                                             PlaceholderText="iconfont.json 地址（glyphs[].name，可留空）" />
-                                </Grid>
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button Click="LoadCustom_Click" Content="加载图标" Width="90" />
-                                    <TextBlock x:Name="CustomStatus" VerticalAlignment="Center"
-                                               Foreground="#666" TextWrapping="Wrap" />
-                                </StackPanel>
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                                <TextBlock Text="分类：" VerticalAlignment="Center" />
+                                <ComboBox x:Name="CategoryCombo" Width="180" Height="28"
+                                          SelectionChanged="CategoryCombo_SelectionChanged" />
+                                <TextBlock x:Name="CustomStatus" VerticalAlignment="Center"
+                                           Foreground="#666" TextWrapping="Wrap" />
                             </StackPanel>
                             <ListBox x:Name="CustomIconList" SelectionMode="Single">
                                 <ListBox.ItemsPanel>

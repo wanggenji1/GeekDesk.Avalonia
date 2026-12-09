@@ -100,15 +100,27 @@ namespace GeekDesk.App.Services
             {
                 if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
                 {
-                    error = "数据文件不存在：" + sourcePath;
-                    return false;
+                    // 首次运行尚未保存时 Data 可能不存在：备份一个空数据文件，而不是直接失败。
+                    if (string.IsNullOrWhiteSpace(sourcePath) || string.IsNullOrWhiteSpace(targetPath))
+                    {
+                        error = "数据文件路径为空";
+                        return false;
+                    }
+                    string emptyDir = Path.GetDirectoryName(targetPath);
+                    if (!string.IsNullOrEmpty(emptyDir)) Directory.CreateDirectory(emptyDir);
+                    string emptyTmp = targetPath + ".tmp";
+                    new DataStore(sourcePath).Save(new AppData());
+                    File.Copy(sourcePath, emptyTmp, true);
+                    if (File.Exists(targetPath)) File.Delete(targetPath);
+                    File.Move(emptyTmp, targetPath);
+                    Log("备份 Data（空数据，源文件尚不存在）：" + sourcePath + " -> " + targetPath);
+                    return true;
                 }
+                // 备份是纯文件复制，不要求能被反序列化（避免旧版/新版序列化差异误判）。
+                // 仅记录反序列化诊断，不因此拒绝备份。
                 var probe = new DataStore(sourcePath);
                 if (probe.Load() == null)
-                {
-                    error = "当前数据文件无法读取（可能已损坏），未生成备份";
-                    return false;
-                }
+                    Log("备份警告：源文件反序列化失败，仍按字节复制：" + sourcePath);
                 string dir = Path.GetDirectoryName(targetPath);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 string tmp = targetPath + ".tmp";
@@ -142,12 +154,16 @@ namespace GeekDesk.App.Services
                 if (string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(targetPath), StringComparison.OrdinalIgnoreCase))
                     return true; // 同一文件，幂等
 
-                var probe = new DataStore(sourcePath);
-                if (probe.Load() == null)
+                if (new FileInfo(sourcePath).Length == 0)
                 {
-                    error = "源文件不是有效的 GeekDesk Data 文件（反序列化失败）";
+                    error = "源文件为空";
                     return false;
                 }
+                // 反序列化诊断仅作提示，不阻断导入：旧版 Data 可能用了本程序未覆盖的类型，
+                // 但仍应允许复制（与原版双向兼容由 CompatSerializationBinder 保证，运行时再读）。
+                var probe = new DataStore(sourcePath);
+                if (probe.Load() == null)
+                    Log("导入警告：源文件反序列化未成功，仍按字节导入：" + sourcePath);
 
                 string dir = Path.GetDirectoryName(targetPath);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -171,9 +187,10 @@ namespace GeekDesk.App.Services
 
         private static void Log(string msg)
         {
+            // 安装到 Program Files 时 BaseDirectory 可能无写权限，日志改写到用户目录。
             try
             {
-                string dir = Path.Combine(AppContext.BaseDirectory, "logs");
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GeekDesk");
                 Directory.CreateDirectory(dir);
                 File.AppendAllText(Path.Combine(dir, "avalonia.log"),
                     DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss") + " " + msg + Environment.NewLine);

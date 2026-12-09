@@ -67,9 +67,23 @@ namespace GeekDesk.App.Services
         private const int WM_MBUTTONUP = 0x0208;
         private IntPtr _hookId = IntPtr.Zero;
         private readonly LowLevelMouseProc _proc;
-        private readonly Action _onMiddle;
+        private readonly Action<int, int> _onMiddle;
 
         private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MsllHookStruct
+        {
+            public int X;
+            public int Y;
+            public uint MouseData;
+            public uint Flags;
+            public uint Time;
+            public IntPtr ExtraInfo;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorPos(out int x, out int y);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
@@ -84,10 +98,15 @@ namespace GeekDesk.App.Services
         [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
         private static extern IntPtr GetModuleHandle(string lpModuleName);
 
-        public MouseMiddleHook(Action onMiddle)
+        /// <summary>回调携带中键事件发生时的鼠标物理坐标（来自钩子事件本身，比事后 GetCursorPos 可靠）。</summary>
+        public MouseMiddleHook(Action<int, int> onMiddle)
         {
             _onMiddle = onMiddle;
             _proc = HookCallback;
+        }
+
+        public MouseMiddleHook(Action onMiddle) : this((_, __) => onMiddle())
+        {
         }
 
         public void Start()
@@ -106,7 +125,22 @@ namespace GeekDesk.App.Services
         {
             if (nCode >= 0 && wParam == (IntPtr)WM_MBUTTONUP)
             {
-                try { _onMiddle?.Invoke(); } catch { }
+                try
+                {
+                    int x = 0, y = 0;
+                    if (lParam != IntPtr.Zero)
+                    {
+                        var s = Marshal.PtrToStructure<MsllHookStruct>(lParam);
+                        x = s.X;
+                        y = s.Y;
+                    }
+                    if (x == 0 && y == 0)
+                    {
+                        try { GetCursorPos(out x, out y); } catch { }
+                    }
+                    _onMiddle?.Invoke(x, y);
+                }
+                catch { }
             }
             return CallNextHookEx(_hookId, nCode, wParam, lParam);
         }

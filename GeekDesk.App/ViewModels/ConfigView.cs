@@ -28,7 +28,13 @@ namespace GeekDesk.App.ViewModels
         public int PannelCornerRadius
         {
             get => _c.PannelCornerRadius;
-            set { _c.PannelCornerRadius = value; OnPropertyChanged(nameof(CornerRadius)); }
+            set
+            {
+                if (_c.PannelCornerRadius == value) return;
+                _c.PannelCornerRadius = value;
+                OnPropertyChanged();          // 通知 Slider/数值 TextBlock 刷新
+                OnPropertyChanged(nameof(CornerRadius)); // 通知卡片圆角刷新
+            }
         }
 
         public CornerRadius CornerRadius => new CornerRadius(Math.Max(0, _c.PannelCornerRadius));

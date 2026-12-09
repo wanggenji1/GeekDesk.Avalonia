@@ -6,7 +6,6 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:GeekDesk.App.ViewModels"
     Title="GeekDesk"
-    Icon="avares://GeekDesk.App/Resources/geekdesk.ico"
     Width="900"
     Height="620"
     MinWidth="600"
@@ -15,6 +14,7 @@
     d:DesignWidth="900"
     x:DataType="vm:MainViewModel"
     Background="Transparent"
+    Icon="avares://GeekDesk.App/Resources/geekdesk.ico"
     ShowInTaskbar="False"
     TransparencyLevelHint="Transparent"
     WindowDecorations="None"
@@ -88,7 +88,6 @@
                         FontSize="14"
                         FontWeight="SemiBold"
                         Foreground="#333"
-                        IsVisible="{Binding Config.TitleLogoVisible}"
                         Text="GeekDesk" />
                     <StackPanel
                         Margin="0,0,8,0"
@@ -137,6 +136,7 @@
                         DragDrop.DragOver="MenuList_DragOver"
                         DragDrop.Drop="MenuList_Drop"
                         ItemsSource="{Binding Menus}"
+                        PointerPressed="MenuList_PointerPressed"
                         PointerWheelChanged="MenuList_PointerWheelChanged"
                         SelectedIndex="{Binding SelectedMenuIndex, Mode=TwoWay}">
                         <ListBox.ContextMenu>
@@ -190,8 +190,10 @@
                     Grid.Column="2"
                     Background="#05000000"
                     DragDrop.AllowDrop="True"
+                    DragDrop.DragLeave="IconArea_DragLeave"
                     DragDrop.DragOver="IconArea_DragOver"
                     DragDrop.Drop="IconArea_Drop"
+                    PointerWheelChanged="IconArea_PointerWheelChanged"
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
                     <ScrollViewer.ContextMenu>
@@ -206,7 +208,7 @@
                         </ContextMenu>
                     </ScrollViewer.ContextMenu>
                     <Grid>
-                        <!-- 空菜单提示：当前菜单/搜索结果无图标时居中显示 -->
+                        <!--  空菜单提示：当前菜单/搜索结果无图标时居中显示  -->
                         <StackPanel
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
@@ -224,84 +226,79 @@
                                 Text="{Binding EmptyHintDetail}" />
                         </StackPanel>
                         <ItemsControl
-                        x:Name="IconGrid"
-                        Margin="10"
-                        ItemsSource="{Binding Icons}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel ItemHeight="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImgPanelHeight}" ItemWidth="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImgPanelWidth}" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="vm:IconViewModel">
-                                <Button
-                                    Padding="0"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Cursor="Hand"
-                                    DoubleTapped="Icon_DoubleTapped"
-                                    Loaded="IconButton_Loaded"
-                                    PointerPressed="Icon_PointerPressed"
-                                    Tapped="Icon_Tapped">
-                                    <Button.ContextMenu>
-                                        <ContextMenu>
-                                            <MenuItem Click="IconAdmin_Click" Header="管理员方式运行" />
-                                            <MenuItem Click="IconOpenLocation_Click" Header="打开文件所在位置" />
-                                            <MenuItem Click="IconExplorerMenu_Click" Header="资源管理器菜单" />
-                                            <Separator />
-                                            <MenuItem Click="IconAddUrl_Click" Header="添加URL项目..." />
-                                            <MenuItem Click="IconAddCommand_Click" Header="添加执行命令..." />
-                                            <MenuItem Click="IconAddSystem_Click" Header="添加系统项目..." />
-                                            <Separator />
-                                            <MenuItem Click="IconProperty_Click" Header="属性..." />
-                                            <MenuItem Click="IconDelete_Click" Header="从列表移除" />
-                                        </ContextMenu>
-                                    </Button.ContextMenu>
-                                    <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
-                                        <Panel
-                                            Width="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImageWidth}"
-                                            Height="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImageWidth}">
-                                            <Panel IsVisible="{Binding !UseGeometryIcon}">
-                                                <Image
-                                                    Source="{Binding Bitmap}"
-                                                    Stretch="Uniform"
-                                                    IsVisible="{Binding !IconMaskBrush}" />
-                                                <Border
-                                                    Background="{Binding IconMaskBrush}"
-                                                    IsVisible="{Binding IconMaskBrush}">
-                                                    <Border.OpacityMask>
-                                                        <ImageBrush Source="{Binding Bitmap}" Stretch="Uniform" />
-                                                    </Border.OpacityMask>
-                                                </Border>
+                            x:Name="IconGrid"
+                            Margin="10"
+                            ItemsSource="{Binding Icons}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemHeight="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImgPanelHeight}" ItemWidth="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImgPanelWidth}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:IconViewModel">
+                                    <Button
+                                        Padding="0"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Cursor="Hand"
+                                        DoubleTapped="Icon_DoubleTapped"
+                                        Loaded="IconButton_Loaded"
+                                        Tapped="Icon_Tapped">
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Click="IconAdmin_Click" Header="管理员方式运行" />
+                                                <MenuItem Click="IconOpenLocation_Click" Header="打开文件所在位置" />
+                                                <MenuItem Click="IconExplorerMenu_Click" Header="资源管理器菜单" />
+                                                <Separator />
+                                                <MenuItem Click="IconAddUrl_Click" Header="添加URL项目..." />
+                                                <MenuItem Click="IconAddCommand_Click" Header="添加执行命令..." />
+                                                <MenuItem Click="IconAddSystem_Click" Header="添加系统项目..." />
+                                                <Separator />
+                                                <MenuItem Click="IconProperty_Click" Header="属性..." />
+                                                <MenuItem Click="IconDelete_Click" Header="从列表移除" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                        <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
+                                            <Panel Width="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImageWidth}" Height="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ImageWidth}">
+                                                <Panel IsVisible="{Binding !UseGeometryIcon}">
+                                                    <Image
+                                                        IsVisible="{Binding !IconMaskBrush}"
+                                                        Source="{Binding Bitmap}"
+                                                        Stretch="Uniform" />
+                                                    <Border Background="{Binding IconMaskBrush}" IsVisible="{Binding IconMaskBrush}">
+                                                        <Border.OpacityMask>
+                                                            <ImageBrush Source="{Binding Bitmap}" Stretch="Uniform" />
+                                                        </Border.OpacityMask>
+                                                    </Border>
+                                                </Panel>
+                                                <Path
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    Data="{Binding Geometry}"
+                                                    Fill="{Binding IconBrush}"
+                                                    IsVisible="{Binding UseGeometryIcon}"
+                                                    Stretch="Uniform" />
                                             </Panel>
-                                            <Path
-                                                Data="{Binding Geometry}"
-                                                Fill="{Binding IconBrush}"
-                                                Stretch="Uniform"
+                                            <TextBlock
+                                                MaxWidth="100"
                                                 HorizontalAlignment="Center"
-                                                VerticalAlignment="Center"
-                                                IsVisible="{Binding UseGeometryIcon}" />
-                                        </Panel>
-                                        <TextBlock
-                                            MaxWidth="100"
-                                            HorizontalAlignment="Center"
-                                            FontSize="11"
-                                            Foreground="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.TextColorBrush}"
-                                            IsVisible="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ShowIconTitle}"
-                                            Text="{Binding Name}"
-                                            TextTrimming="CharacterEllipsis" />
-                                        <TextBlock
-                                            HorizontalAlignment="Center"
-                                            FontSize="9"
-                                            Foreground="#E5484D"
-                                            IsVisible="{Binding IsPathMissing}"
-                                            Text="路径丢失" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
+                                                FontSize="11"
+                                                Foreground="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.TextColorBrush}"
+                                                IsVisible="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Config.ShowIconTitle}"
+                                                Text="{Binding Name}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                HorizontalAlignment="Center"
+                                                FontSize="9"
+                                                Foreground="#E5484D"
+                                                IsVisible="{Binding IsPathMissing}"
+                                                Text="路径丢失" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </Grid>
                 </ScrollViewer>

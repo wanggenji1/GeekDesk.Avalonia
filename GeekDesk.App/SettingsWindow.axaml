@@ -90,12 +90,6 @@
                                     <TextBlock Classes="settingHint" ToolTip.Tip="在每个图标下方显示名称文字，关闭后图标区只显示图片。" />
                                 </StackPanel>
                             </CheckBox>
-                            <CheckBox IsChecked="{Binding Config.TitleLogoVisible}">
-                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <TextBlock VerticalAlignment="Center" Text="显示主面板 Logo" />
-                                    <TextBlock Classes="settingHint" ToolTip.Tip="控制标题栏左侧是否显示 “GeekDesk” 文字标识。" />
-                                </StackPanel>
-                            </CheckBox>
                             <CheckBox Click="SettingImmediate_Click" IsChecked="{Binding Config.AlwaysTopmost}">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
                                     <TextBlock VerticalAlignment="Center" Text="窗口置顶" />
@@ -321,6 +315,7 @@
                                     SelectionChanged="AppHideTypeCombo_SelectionChanged">
                                     <ComboBoxItem Content="启动项目后自动关闭" />
                                     <ComboBoxItem Content="失焦后自动关闭" />
+                                    <ComboBoxItem Content="启动项目后或失焦后关闭" />
                                     <ComboBoxItem Content="手动关闭" />
                                 </ComboBox>
                                 <TextBlock Classes="settingHint" ToolTip.Tip="面板何时自动隐藏：启动图标后 / 窗口失去焦点后 / 仅手动关闭（一直显示）。" />
@@ -383,46 +378,24 @@
                                     <TextBlock Classes="settingHint" ToolTip.Tip="在任务栏通知区显示图标，右键可呼出面板/设置/提醒；关闭后只能用热键唤醒。" />
                                 </StackPanel>
                             </CheckBox>
-                            <CheckBox IsChecked="{Binding RawConfig.AppAnimation}">
+                            <CheckBox IsChecked="{Binding RawConfig.AppAnimation}" Click="SettingImmediate_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
                                     <TextBlock VerticalAlignment="Center" Text="窗口动画" />
                                     <TextBlock Classes="settingHint" ToolTip.Tip="窗口显示/隐藏的过渡动画；远程桌面下建议关闭以减少卡顿。" />
                                 </StackPanel>
                             </CheckBox>
-                            <CheckBox IsChecked="{Binding Config.BlurEffect}">
+                            <CheckBox IsChecked="{Binding Config.BlurEffect}" Click="SettingImmediate_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
                                     <TextBlock VerticalAlignment="Center" Text="毛玻璃效果" />
                                     <TextBlock Classes="settingHint" ToolTip.Tip="面板背景使用背景模糊效果；远程/低性能环境可能导致发虚或掉帧。" />
                                 </StackPanel>
                             </CheckBox>
-                            <CheckBox IsChecked="{Binding Config.PMModel}">
+                            <CheckBox IsChecked="{Binding Config.PMModel}" Click="SettingImmediate_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
                                     <TextBlock VerticalAlignment="Center" Text="性能模式" />
                                     <TextBlock Classes="settingHint" ToolTip.Tip="精简视觉效果以降低 CPU/GPU 占用，适合低配机器或远程会话。" />
                                 </StackPanel>
                             </CheckBox>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock
-                                    Width="110"
-                                    VerticalAlignment="Center"
-                                    Text="自定义图标URL：" />
-                                <TextBox
-                                    Width="280"
-                                    PlaceholderText="留空则不启用"
-                                    Text="{Binding Config.CustomIconUrl}" />
-                                <TextBlock Classes="settingHint" ToolTip.Tip="自定义图标的在线地址（如图标 CDN），用于覆盖默认图标；留空则不启用。" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock
-                                    Width="110"
-                                    VerticalAlignment="Center"
-                                    Text="图标描述URL：" />
-                                <TextBox
-                                    Width="280"
-                                    PlaceholderText="留空则不启用"
-                                    Text="{Binding Config.CustomIconJsonUrl}" />
-                                <TextBlock Classes="settingHint" ToolTip.Tip="图标描述文件的在线 JSON 地址，可批量定义图标名称/说明；留空则不启用。" />
-                            </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock
                                     Width="110"
@@ -489,6 +462,64 @@
                                 MaxWidth="540"
                                 Foreground="#888"
                                 TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <Path
+                                Width="16"
+                                Height="16"
+                                Data="M12,2 L15,8 L22,9 L17,14 L18,21 L12,18 L6,21 L7,14 L2,9 L9,8 Z"
+                                Stretch="Uniform"
+                                Stroke="#666"
+                                StrokeThickness="1.5" />
+                            <TextBlock VerticalAlignment="Center" Text="图标源" />
+                        </StackPanel>
+                    </TabItem.Header>
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Spacing="12">
+                            <TextBlock FontWeight="SemiBold" Text="自定义字体图标源：支持 SVG sprite / iconfont JS / JSON / CSS / ttf、otf 字体，按分类显示" />
+
+                            <ListBox x:Name="IconSourcesList" Height="220" ItemsSource="{Binding RawConfig.CustomIconSources}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <CheckBox IsChecked="{Binding Enabled}" Content="启用" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Category}" Width="100" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Location}" MaxWidth="360" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding NameMap}" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#888" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Width="80" VerticalAlignment="Center" Text="分类名称" />
+                                <TextBox x:Name="NewIconCategory" Width="120" Watermark="如：项目A" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="给这组图标起的名字，会作为选择字体图标时的分类标题。" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Width="80" VerticalAlignment="Center" Text="图标地址" />
+                                <TextBox x:Name="NewIconLocation" Width="340" Watermark="URL 或本地 svg/js/json/css/ttf/otf 路径" />
+                                <Button Content="浏览..." Click="BrowseIconSource_Click" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Width="80" VerticalAlignment="Center" Text="名称描述" />
+                                <TextBox x:Name="NewIconNameMap" Width="340" Watermark="可选：iconfont.json 或字体 CSS（名字→码点）" />
+                                <Button Content="浏览..." Click="BrowseNameMap_Click" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="添加源" Click="AddIconSource_Click" />
+                                <Button Content="删除选中" Click="DeleteIconSource_Click" />
+                                <Button Content="立即加载" Click="ReloadIconSources_Click" />
+                                <TextBlock x:Name="IconSourceStatus" VerticalAlignment="Center" Foreground="#666" />
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

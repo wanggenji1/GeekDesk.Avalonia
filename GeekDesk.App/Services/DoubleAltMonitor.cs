@@ -121,7 +121,24 @@ namespace GeekDesk.App.Services
 
         private void OnKeyPressed(object sender, KeyboardHookEventArgs e)
         {
-            if (!IsTargetModifier(e.Data.KeyCode)) return;
+            // Ctrl 长按 + 任意键误唤醒修复：
+            // 观察到第二次目标修饰键按下后、延迟确认窗口内，只要出现任何"非目标键"按下
+            // （如 Ctrl 长按期间按 C、V 等），说明用户在用组合键，不是双击修饰键 → 立即作废本轮。
+            if (!IsTargetModifier(e.Data.KeyCode))
+            {
+                CancellationTokenSource pending;
+                lock (_gate)
+                {
+                    if (_pressCount == 0) return;
+                    pending = _confirmCts;
+                    _confirmCts = null;
+                    _firstPressMs = 0;
+                    _pressCount = 0;
+                    Log("[OTHER_KEY_CANCEL] 双击确认期内出现其它键 " + e.Data.KeyCode + "，作废本轮");
+                }
+                try { pending?.Cancel(); } catch { }
+                return;
+            }
             long now = _sw.ElapsedMilliseconds;
             CancellationTokenSource cancel = null;
 

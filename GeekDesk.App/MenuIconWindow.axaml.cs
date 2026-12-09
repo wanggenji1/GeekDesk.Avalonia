@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using GeekDesk.App.Services;
 using GeekDesk.App.ViewModels;
 using GeekDesk.ViewModel;
@@ -10,8 +13,15 @@ namespace GeekDesk.App;
 
 public partial class MenuIconWindow : Window
 {
-    private MenuInfo _menu;
-    private ConfigView _config;
+    private sealed class GlyphItem
+    {
+        public string? Name { get; set; }
+        public string? Path { get; set; }
+        public string? Category { get; set; }
+    }
+
+    private MenuInfo? _menu;
+    private readonly List<GlyphItem> _all = new List<GlyphItem>();
 
     /// <summary>Avalonia XAML 加载器按公开无参构造实例化；必须初始化组件，否则窗口白板。</summary>
     public MenuIconWindow()
@@ -22,72 +32,99 @@ public partial class MenuIconWindow : Window
     public MenuIconWindow(MenuInfo menu, ConfigView config) : this()
     {
         _menu = menu;
-        _config = config;
         IconList.ItemsSource = MenuIconLibrary.Icons;
         ColorBox.Text = string.IsNullOrWhiteSpace(menu.GeometryColor) ? "#333333" : menu.GeometryColor;
         if (IconList.Items.Count > 0) IconList.SelectedIndex = 0;
 
-        if (config != null)
+        // 图标库统一在「设置 → 图标源」维护，这里只做解析与选择，不再让用户填 URL/引用。
+        var cats = new List<string> { "全部" };
+        if (config?.Model?.CustomIconSources != null)
         {
-            SvgUrlBox.Text = config.CustomIconUrl ?? "";
-            JsonUrlBox.Text = config.CustomIconJsonUrl ?? "";
+            foreach (var src in config.Model.CustomIconSources)
+            {
+                if (src == null || !src.Enabled || string.IsNullOrWhiteSpace(src.Category)) continue;
+                if (!cats.Contains(src.Category)) cats.Add(src.Category);
+            }
         }
-        IconTabs.SelectionChanged += IconTabs_SelectionChanged;
+        CategoryCombo.ItemsSource = cats;
+        CategoryCombo.SelectedIndex = 0;
+        ApplyFilter("全部");
+
+        CustomStatus.Text = "正在解析已配置的图标源...";
+        _ = LoadCustomAsync(config);
     }
 
-    private async void IconTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async Task LoadCustomAsync(ConfigView? config)
     {
-        // 进入"自定义图标"页且已配置地址时自动加载一次，对齐原版体验。
-        if (IconTabs.SelectedIndex == 1 && CustomIconList.ItemsSource == null
-            && !string.IsNullOrWhiteSpace(SvgUrlBox.Text?.Trim()))
-            await LoadIconsAsync();
-    }
-
-    private async void LoadCustom_Click(object sender, RoutedEventArgs e) => await LoadIconsAsync();
-
-    private async Task LoadIconsAsync()
-    {
-        string svgUrl = SvgUrlBox.Text?.Trim();
-        string jsonUrl = JsonUrlBox.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(svgUrl))
-        {
-            CustomStatus.Text = "请先填写 SVG 图标地址";
-            return;
-        }
-        CustomStatus.Text = "正在加载...";
         try
         {
-            var icons = await CustomIconLoader.LoadAsync(svgUrl, jsonUrl);
-            CustomIconList.ItemsSource = icons;
-            CustomStatus.Text = "已加载 " + icons.Count + " 个图标";
-            if (_config != null)
+            var entries = await CustomIconLoader.LoadAllAsync(
+                config?.Model?.CustomIconSources ?? new List<CustomIconSource>());
+            await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                _config.CustomIconUrl = svgUrl;
-                _config.CustomIconJsonUrl = jsonUrl;
-            }
+                foreach (var e in entries)
+                    _all.Add(new GlyphItem { Name = e.Name, Path = e.Path, Category = e.Category ?? "自定义" });
+
+                string current = CategoryCombo.SelectedItem as string ?? "全部";
+                var cats = CategoryCombo.ItemsSource?.Cast<string>().ToList() ?? new List<string>();
+                foreach (var e in entries)
+                {
+                    string cat = e.Category ?? "自定义";
+                    if (!cats.Contains(cat)) cats.Add(cat);
+                }
+                CategoryCombo.ItemsSource = cats;
+                CategoryCombo.SelectedItem = cats.Contains(current) ? current : "全部";
+                ApplyFilter(CategoryCombo.SelectedItem as string ?? "全部");
+
+                CustomStatus.Text = entries.Count > 0
+                    ? "已解析 " + entries.Count + " 个图标"
+                    : "尚未配置图标源，可在设置 → 图标源 中添加";
+            });
         }
         catch (Exception ex)
         {
-            CustomIconList.ItemsSource = null;
-            CustomStatus.Text = "加载失败：" + ex.Message;
+            await Dispatcher.UIThread.InvokeAsync(() => CustomStatus.Text = "解析失败：" + ex.Message);
         }
+    }
+
+    private void CategoryCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        string? cat = (sender as ComboBox)?.SelectedItem as string;
+        if (!string.IsNullOrWhiteSpace(cat)) ApplyFilter(cat);
+    }
+
+    private void ApplyFilter(string category)
+    {
+        var filtered = category == "全部"
+            ? _all.ToList()
+            : _all.Where(x => x.Category == category).ToList();
+        CustomIconList.ItemsSource = filtered;
+        if (filtered.Count > 0) CustomIconList.SelectedIndex = 0;
     }
 
     private void Ok_Click(object sender, RoutedEventArgs e)
     {
-        string path = CustomBox.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(path))
+        string? path = null;
+        if (_menu == null) return;
+        if (IconTabs.SelectedIndex == 1)
         {
-            if (IconTabs.SelectedIndex == 1 && CustomIconList.SelectedItem is CustomIconEntry custom)
-                path = custom.Path;
-            else if (IconList.SelectedItem is MenuIconLibrary.Item item)
-                path = item.Path;
+            if (CustomIconList.SelectedItem is GlyphItem custom) path = custom.Path;
+        }
+        else if (IconList.SelectedItem is MenuIconLibrary.Item item)
+        {
+            path = item.Path;
         }
         if (string.IsNullOrWhiteSpace(path)) return;
 
         _menu.MenuGeometry = path;
         _menu.GeometryColor = ColorBox.Text?.Trim() ?? "#333333";
         Close(true);
+    }
+
+    private async void PickColor_Click(object sender, RoutedEventArgs e)
+    {
+        string? color = await DialogHelper.Show<string>(new ColorPickerWindow(ColorBox.Text), this);
+        if (color != null) ColorBox.Text = color;
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Close(false);

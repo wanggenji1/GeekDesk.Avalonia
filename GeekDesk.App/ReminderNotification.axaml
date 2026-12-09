@@ -7,6 +7,7 @@
         SystemDecorations="None"
         Background="Transparent"
         TransparencyLevelHint="Transparent"
+        ShowInTaskbar="False"
         Topmost="True">
     <Border Margin="8" Background="{DynamicResource DialogBackgroundBrush}" CornerRadius="12" BoxShadow="0 6 28 2 #44000000">
         <Grid RowDefinitions="Auto,*,Auto,Auto">

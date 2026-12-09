@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -11,6 +12,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using GeekDesk.App.Services;
 using GeekDesk.App.ViewModels;
+using GeekDesk.ViewModel;
 
 namespace GeekDesk.App;
 
@@ -36,7 +38,8 @@ public partial class SettingsWindow : Window
             combo.SelectedIndex = _vm.RawConfig.AppHideType switch
             {
                 GeekDesk.Constant.AppHideType.LOST_FOCUS => 1,
-                GeekDesk.Constant.AppHideType.HANDLE => 2,
+                GeekDesk.Constant.AppHideType.BOTH => 2,
+                GeekDesk.Constant.AppHideType.HANDLE => 3,
                 _ => 0
             };
             _syncingHideType = false;
@@ -139,9 +142,18 @@ public partial class SettingsWindow : Window
             bool ok = DataStore.TryImport(source, target, out string error);
             if (ok)
             {
+                // 关键：导入只替换了磁盘 Data，内存仍是旧的；若不重载，退出时 Save 会把旧数据写回覆盖。
+                // 立即从磁盘重载内存模型，让导入即时生效（无需重启，重启也不会丢）。
+                _vm.LoadFromStore();
+                try
+                {
+                    if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                        (desktop.MainWindow as MainWindow)?.RefreshAllAfterImport();
+                }
+                catch { }
                 if (resultText != null)
-                    resultText.Text = "导入成功：" + source + " → " + target + "。请重启程序后生效（当前数据已备份为 .bak）。";
-                _vm.Status = "已导入旧版数据，重启程序后生效";
+                    resultText.Text = "导入成功：" + source + " → " + target + "。已立即生效（当前数据已备份为 .bak）。";
+                _vm.Status = "已导入旧版数据，已立即生效";
             }
             else
             {
@@ -177,7 +189,8 @@ public partial class SettingsWindow : Window
         _vm.RawConfig.AppHideType = combo.SelectedIndex switch
         {
             1 => GeekDesk.Constant.AppHideType.LOST_FOCUS,
-            2 => GeekDesk.Constant.AppHideType.HANDLE,
+            2 => GeekDesk.Constant.AppHideType.BOTH,
+            3 => GeekDesk.Constant.AppHideType.HANDLE,
             _ => GeekDesk.Constant.AppHideType.START_EXE
         };
     }
@@ -350,5 +363,101 @@ public partial class SettingsWindow : Window
         _vm.RawConfig.BacImgName = "系统默认";
         _vm.Config.BackgroundImageName = "系统默认";
         _vm.OnBackgroundChanged();
+    }
+
+    // ---- 自定义图标源（独立页）----
+    private TextBlock IconSourceStatusText => this.FindControl<TextBlock>("IconSourceStatus");
+
+    private void SetIconSourceStatus(string msg)
+    {
+        if (IconSourceStatusText != null) IconSourceStatusText.Text = msg;
+        _vm.Status = msg;
+    }
+
+    private async Task<string> PickIconSourceFile(string title)
+    {
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = title,
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("全部支持的图标源") { Patterns = new[] { "*.svg", "*.js", "*.json", "*.css", "*.ttf", "*.otf" } },
+                    new FilePickerFileType("字体文件 (ttf/otf)") { Patterns = new[] { "*.ttf", "*.otf" } },
+                    new FilePickerFileType("SVG / CSS / JS / JSON") { Patterns = new[] { "*.svg", "*.css", "*.js", "*.json" } },
+                    new FilePickerFileType("所有文件") { Patterns = new[] { "*.*" } }
+                }
+            });
+            return files.FirstOrDefault()?.TryGetLocalPath();
+        }
+        catch (Exception ex) { SetIconSourceStatus("选择文件失败：" + ex.Message); return null; }
+    }
+
+    private async void BrowseIconSource_Click(object sender, RoutedEventArgs e)
+    {
+        string path = await PickIconSourceFile("选择图标源（svg/js/json/css/ttf/otf）");
+        if (string.IsNullOrWhiteSpace(path)) return;
+        var loc = this.FindControl<TextBox>("NewIconLocation");
+        if (loc != null) loc.Text = path;
+    }
+
+    private async void BrowseNameMap_Click(object sender, RoutedEventArgs e)
+    {
+        string path = await PickIconSourceFile("选择名字映射文件（css/json，可选）");
+        if (string.IsNullOrWhiteSpace(path)) return;
+        var map = this.FindControl<TextBox>("NewIconNameMap");
+        if (map != null) map.Text = path;
+    }
+
+    private void AddIconSource_Click(object sender, RoutedEventArgs e)
+    {
+        string category = this.FindControl<TextBox>("NewIconCategory")?.Text?.Trim();
+        string location = this.FindControl<TextBox>("NewIconLocation")?.Text?.Trim();
+        string nameMap = this.FindControl<TextBox>("NewIconNameMap")?.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(location))
+        {
+            SetIconSourceStatus("请先填写图标地址或选择本地文件");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(category)) category = "自定义图标";
+        var sources = _vm.RawConfig.CustomIconSources;
+        sources.Add(new CustomIconSource
+        {
+            Category = category,
+            Location = location,
+            NameMap = string.IsNullOrWhiteSpace(nameMap) ? null : nameMap,
+            Enabled = true
+        });
+        _vm.RawConfig.CustomIconSources = new List<CustomIconSource>(sources);
+        _vm.Save();
+        this.FindControl<TextBox>("NewIconCategory").Text = "";
+        this.FindControl<TextBox>("NewIconLocation").Text = "";
+        this.FindControl<TextBox>("NewIconNameMap").Text = "";
+        SetIconSourceStatus("已添加图标源：" + category);
+    }
+
+    private void DeleteIconSource_Click(object sender, RoutedEventArgs e)
+    {
+        var list = this.FindControl<ListBox>("IconSourcesList");
+        if (list?.SelectedItem is not CustomIconSource src) return;
+        var sources = _vm.RawConfig.CustomIconSources;
+        sources.Remove(src);
+        _vm.RawConfig.CustomIconSources = new List<CustomIconSource>(sources);
+        _vm.Save();
+        SetIconSourceStatus("已删除图标源：" + src.Category);
+    }
+
+    private async void ReloadIconSources_Click(object sender, RoutedEventArgs e)
+    {
+        SetIconSourceStatus("正在加载自定义图标源…");
+        try
+        {
+            var entries = await CustomIconLoader.LoadAllAsync(_vm.RawConfig.CustomIconSources);
+            int groups = entries.Select(x => x.Category).Distinct().Count();
+            SetIconSourceStatus("加载完成：" + entries.Count + " 个图标 / " + groups + " 个分类");
+        }
+        catch (Exception ex) { SetIconSourceStatus("加载失败：" + ex.Message); }
     }
 }

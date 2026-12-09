@@ -18,7 +18,7 @@ namespace GeekDesk.App.ViewModels
     public sealed class MainViewModel : INotifyPropertyChanged
     {
         private readonly DataStore _store;
-        private readonly ConfigView _configView;
+        private ConfigView _configView;
         private readonly ObservableCollection<IconViewModel> _icons = new ObservableCollection<IconViewModel>();
         private int _selectedMenuIndex = -1;
         private string _status = "";
@@ -28,20 +28,35 @@ namespace GeekDesk.App.ViewModels
         public MainViewModel(DataStore store)
         {
             _store = store;
-            Data = _store.Load() ?? CreateEmpty();
-            if (Data.AppConfig == null) Data.AppConfig = new AppConfig();
-            MigrateDefaults();
-            if (Data.MenuList == null) Data.MenuList = new System.Collections.ObjectModel.ObservableCollection<MenuInfo>();
-            if (Data.ToDoList == null) Data.ToDoList = new System.Collections.ObjectModel.ObservableCollection<ToDoInfo>();
-            if (Data.HiToDoList == null) Data.HiToDoList = new System.Collections.ObjectModel.ObservableCollection<ToDoInfo>();
+            LoadFromStore();
+        }
+
+        /// <summary>从磁盘重新加载 Data，重建内存模型。导入旧版数据后调用，让新数据立即生效、且与磁盘一致。</summary>
+        public void LoadFromStore()
+        {
+            var loaded = _store.Load() ?? CreateEmpty();
+            if (loaded.AppConfig == null) loaded.AppConfig = new AppConfig();
+            if (loaded.MenuList == null) loaded.MenuList = new System.Collections.ObjectModel.ObservableCollection<MenuInfo>();
+            if (loaded.ToDoList == null) loaded.ToDoList = new System.Collections.ObjectModel.ObservableCollection<ToDoInfo>();
+            if (loaded.HiToDoList == null) loaded.HiToDoList = new System.Collections.ObjectModel.ObservableCollection<ToDoInfo>();
+            Data = loaded;
+            MigrateDefaults(); // 幂等：marker 存在时不重复迁移
+            // ConfigView 持有 AppConfig 引用，必须随之重建。
             _configView = new ConfigView(Data.AppConfig);
+            OnPropertyChanged(nameof(Data));
+            OnPropertyChanged(nameof(RawConfig));
+            OnPropertyChanged(nameof(Config));
+            OnPropertyChanged(nameof(Menus));
+            RebuildIcons();
 
             int idx = Data.AppConfig.SelectedMenuIndex;
             if (idx < 0 || idx >= Data.MenuList.Count) idx = Data.MenuList.Count > 0 ? 0 : -1;
             SelectedMenuIndex = idx;
+            _configView.BackgroundImageName = Data.AppConfig.BacImgName;
+            MarkChanged();
         }
 
-        public AppData Data { get; }
+        public AppData Data { get; private set; }
         public AppConfig RawConfig => Data.AppConfig;
         public ConfigView Config => _configView;
         /// <summary>当前实际读写的 Data 文件完整路径（设置页展示/导入用）。</summary>
@@ -545,7 +560,22 @@ namespace GeekDesk.App.ViewModels
             MarkChanged();
         }
 
-        public bool Save() => _store.Save(Data);
+        /// <summary>
+        /// 导入旧版数据后调用：磁盘 Data 已被替换为新内容，但内存仍是旧的。
+        /// 必须跳过紧接着的保存（退出/关设置窗时都会 Save），否则旧数据会覆盖刚导入的新数据，
+        /// 表现为"提示导入成功，重启后却没生效"。重启后从磁盘 Load 即为新数据。
+        /// </summary>
+        public bool SkipNextSave { get; set; }
+
+        public bool Save()
+        {
+            if (SkipNextSave)
+            {
+                SkipNextSave = false;
+                return true;
+            }
+            return _store.Save(Data);
+        }
 
         private static AppData CreateEmpty()
         {

@@ -114,11 +114,17 @@ namespace GeekDesk.App.Services
         private const int ID_SETTINGS = 3;
         private const int ID_EXIT = 4;
         private const int ID_WAKE_MODE = 5;
+        private const int ID_BACKUP = 6;
+        private const int ID_OPEN_DIR = 7;
+        private const int ID_RESTART = 8;
 
         private readonly Action _onToggle;
         private readonly Action _onSettings;
         private readonly Action _onReminders;
         private readonly Action _onExit;
+        private readonly Action _onBackup;
+        private readonly Action _onOpenDir;
+        private readonly Action _onRestart;
         private readonly Func<string> _wakeModeLabel;
         private readonly Action _onToggleWakeMode;
         private readonly string _iconPath;
@@ -134,7 +140,8 @@ namespace GeekDesk.App.Services
         private bool _disposed;
 
         public WindowsTrayIcon(string iconPath, Action onToggle, Action onSettings, Action onReminders, Action onExit,
-            Func<string> wakeModeLabel = null, Action onToggleWakeMode = null)
+            Func<string> wakeModeLabel = null, Action onToggleWakeMode = null,
+            Action onBackup = null, Action onOpenDir = null, Action onRestart = null)
         {
             _iconPath = iconPath;
             _onToggle = onToggle;
@@ -143,6 +150,9 @@ namespace GeekDesk.App.Services
             _onExit = onExit;
             _wakeModeLabel = wakeModeLabel;
             _onToggleWakeMode = onToggleWakeMode;
+            _onBackup = onBackup;
+            _onOpenDir = onOpenDir;
+            _onRestart = onRestart;
         }
 
         public bool Start()
@@ -252,6 +262,9 @@ namespace GeekDesk.App.Services
                 case ID_WAKE_MODE: SafeInvoke(_onToggleWakeMode); break;
                 case ID_SETTINGS: SafeInvoke(_onSettings); break;
                 case ID_REMINDERS: SafeInvoke(_onReminders); break;
+                case ID_BACKUP: SafeInvoke(_onBackup); break;
+                case ID_OPEN_DIR: SafeInvoke(_onOpenDir); break;
+                case ID_RESTART: SafeInvoke(_onRestart); break;
                 case ID_EXIT: SafeInvoke(_onExit); break;
             }
         }
@@ -269,6 +282,13 @@ namespace GeekDesk.App.Services
                         _wakeModeLabel?.Invoke() ?? "切换呼出方式");
                 AppendMenu(menu, MF_STRING, (IntPtr)ID_REMINDERS, "定时提醒");
                 AppendMenu(menu, MF_STRING, (IntPtr)ID_SETTINGS, "设置");
+                AppendMenu(menu, MF_SEPARATOR, IntPtr.Zero, null);
+                if (_onBackup != null)
+                    AppendMenu(menu, MF_STRING, (IntPtr)ID_BACKUP, "备份数据库");
+                if (_onOpenDir != null)
+                    AppendMenu(menu, MF_STRING, (IntPtr)ID_OPEN_DIR, "打开软件目录");
+                if (_onRestart != null)
+                    AppendMenu(menu, MF_STRING, (IntPtr)ID_RESTART, "重启");
                 AppendMenu(menu, MF_SEPARATOR, IntPtr.Zero, null);
                 AppendMenu(menu, MF_STRING, (IntPtr)ID_EXIT, "退出");
                 GetCursorPos(out POINT p);

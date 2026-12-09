@@ -55,6 +55,7 @@ namespace GeekDesk.ViewModel
 
         private string customIconUrl; //自定义图标url
         private string customIconJsonUrl;  //自定义图标json信息url
+        private System.Collections.Generic.List<CustomIconSource> customIconSources; // 多自定义图标源（URL / 本地字体文件 + 分类）
 
         private bool blurEffect = true; //毛玻璃效果 默认是
         private double blurValue;
@@ -782,6 +783,13 @@ namespace GeekDesk.ViewModel
                 customIconJsonUrl = value;
                 OnPropertyChanged("CustomIconJsonUrl");
             }
+        }
+
+        /// <summary>多自定义图标源：URL / 本地字体文件，按用户自定义名称分类。旧 Data 无此字段时为 null。</summary>
+        public System.Collections.Generic.List<CustomIconSource> CustomIconSources
+        {
+            get => customIconSources ?? (customIconSources = new System.Collections.Generic.List<CustomIconSource>());
+            set { customIconSources = value; OnPropertyChanged("CustomIconSources"); }
         }
         public Key Hotkey
         {
