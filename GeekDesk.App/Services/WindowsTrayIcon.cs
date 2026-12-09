@@ -197,6 +197,17 @@ namespace GeekDesk.App.Services
                     }
                 }
 
+                // 单文件发布可能没有独立 ICO 文件，但 PE 资源里仍有 ApplicationIcon。
+                if (_hIcon == IntPtr.Zero)
+                {
+                    string exePath = Environment.ProcessPath;
+                    if (!string.IsNullOrWhiteSpace(exePath))
+                    {
+                        _hIcon = ExtractIcon(IntPtr.Zero, exePath, 0);
+                        if (_hIcon != IntPtr.Zero) LastIconSource = "ExtractIcon:" + exePath;
+                    }
+                }
+
                 // 极端兜底：用系统自带图标保证通知区至少出现一个可交互项，避免"完全消失"。
                 if (_hIcon == IntPtr.Zero)
                 {

@@ -142,11 +142,7 @@ public partial class MainWindow : Window
             // 原生实现自建消息窗口，图标 100% 出现在通知区。
             if (OperatingSystem.IsWindows())
             {
-                string iconFile = System.IO.Path.Combine(AppContext.BaseDirectory, "Resources", "tray.ico");
-                if (!System.IO.File.Exists(iconFile))
-                {
-                    iconFile = System.IO.Path.Combine(AppContext.BaseDirectory, "tray.ico");
-                }
+                string iconFile = ResolveNativeTrayIconFile();
                 // 托盘 WndProc 运行在 UI 线程（创建于 OnOpened），回调里直接调用即可；
                 // 之前套一层 Dispatcher.Post，在 TrackPopupMenu 模态循环中不稳定，弹窗出不来。
                 _nativeTray = new WindowsTrayIcon(
@@ -213,6 +209,50 @@ public partial class MainWindow : Window
             : new[] { WindowTransparencyLevel.Transparent };
     }
 
+    /// <summary>
+    /// 原生托盘需要磁盘上的 ICO 路径。自包含单文件发布不会输出 Resources 目录，
+    /// 因此把嵌入的 tray.ico/geekdesk.ico 释放到临时目录，避免回落到 shell32 空白文档图标。
+    /// </summary>
+    private string ResolveNativeTrayIconFile()
+    {
+        string baseDir = AppContext.BaseDirectory;
+        string localTray = System.IO.Path.Combine(baseDir, "Resources", "tray.ico");
+        if (System.IO.File.Exists(localTray)) return localTray;
+        string rootTray = System.IO.Path.Combine(baseDir, "tray.ico");
+        if (System.IO.File.Exists(rootTray)) return rootTray;
+
+        try
+        {
+            string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GeekDeskTray");
+            System.IO.Directory.CreateDirectory(tempDir);
+            var pairs = new[]
+            {
+                ("avares://GeekDesk.App/Resources/tray.ico", "tray.ico"),
+                ("avares://GeekDesk.App/Resources/geekdesk.ico", "geekdesk.ico")
+            };
+            foreach (var (uri, name) in pairs)
+            {
+                try
+                {
+                    using var src = AssetLoader.Open(new Uri(uri));
+                    if (src == null) continue;
+                    string target = System.IO.Path.Combine(tempDir, name);
+                    using (var dst = System.IO.File.Create(target))
+                    {
+                        src.CopyTo(dst);
+                        dst.Flush();
+                    }
+                    _trayIconTempFile = target;
+                    return target;
+                }
+                catch { }
+            }
+        }
+        catch { }
+
+        return rootTray;
+    }
+
     private WindowIcon LoadTrayIcon()
     {
         // 1) 托盘专用极简 16x16 ICO（Windows 通知区对大尺寸/多帧 ICO 兼容性差）
@@ -262,6 +302,7 @@ public partial class MainWindow : Window
 
     private TrayIcon _tray;
     private WindowsTrayIcon _nativeTray;
+    private string _trayIconTempFile;
     private MouseMiddleHook _middleHook;
     private bool _exitRequested;
     private bool _suppressAutoHide; // 托盘对话框显示期间抑制失焦自动隐藏，避免 owner 被藏掉
@@ -900,6 +941,12 @@ public partial class MainWindow : Window
         _tray = null;
         _nativeTray?.Dispose();
         _nativeTray = null;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_trayIconTempFile) && System.IO.File.Exists(_trayIconTempFile))
+                System.IO.File.Delete(_trayIconTempFile);
+        }
+        catch { }
         try { _vm.Save(); } catch { }
     }
 
