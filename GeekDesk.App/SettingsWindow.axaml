@@ -182,10 +182,10 @@
                                     Width="240"
                                     Maximum="100"
                                     Minimum="10"
-                                    ToolTip.Tip="主面板整体不透明度：值越小桌面透出越多"
+                                    ToolTip.Tip="主面板整体不透明度：范围 10%–100%，值越小桌面透出越多"
                                     Value="{Binding Config.CardOpacity}" />
                                 <TextBlock VerticalAlignment="Center" Text="{Binding Config.CardOpacity, StringFormat={}{0}%}" />
-                                <TextBlock Classes="settingHint" ToolTip.Tip="主面板整体不透明度：值越小桌面透出越多（整个卡片含内容都会变透明）。" />
+                                <TextBlock Classes="settingHint" ToolTip.Tip="主面板整体不透明度：范围 10%–100%，值越小桌面透出越多（整个卡片含内容都会变透明）；低于 10% 会导致窗口几乎不可见，已限制。" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock

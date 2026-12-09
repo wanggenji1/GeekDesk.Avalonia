@@ -16,11 +16,20 @@ namespace GeekDesk.App.ViewModels
     /// </summary>
     public sealed class ConfigView : INotifyPropertyChanged
     {
+        /// <summary>面板整体不透明度下限：再低会导致整个窗口几乎不可见。</summary>
+        public const int MinCardOpacity = 10;
+
         private readonly AppConfig _c;
 
         public ConfigView(AppConfig config)
         {
             _c = config;
+
+            // 旧配置/导入数据里可能存有 0，加载时就夹回下限，避免面板显示为空白。
+            if (_c.CardOpacity < MinCardOpacity)
+                _c.CardOpacity = MinCardOpacity;
+            else if (_c.CardOpacity > 100)
+                _c.CardOpacity = 100;
         }
 
         public AppConfig Model => _c;
@@ -90,20 +99,20 @@ namespace GeekDesk.App.ViewModels
             }
         }
 
-        /// <summary>主面板不透明度（0-100，对应原版 CardOpacity）：控制整个卡片（含内容）透出桌面。</summary>
+        /// <summary>主面板不透明度（10-100，对应原版 CardOpacity）：控制整个卡片（含内容）透出桌面。</summary>
         public int CardOpacity
         {
-            get => _c.CardOpacity;
+            get => Math.Max(MinCardOpacity, Math.Min(100, _c.CardOpacity));
             set
             {
-                _c.CardOpacity = Math.Max(0, Math.Min(100, value));
+                _c.CardOpacity = Math.Max(MinCardOpacity, Math.Min(100, value));
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CardPanelOpacity));
             }
         }
 
-        /// <summary>整个卡片的不透明度（0-1），绑定到卡片 Border 的 Opacity。</summary>
-        public double CardPanelOpacity => Math.Max(0.05, Math.Min(1.0, _c.CardOpacity / 100.0));
+        /// <summary>整个卡片的不透明度（0.10-1.00），绑定到卡片 Border 的 Opacity。</summary>
+        public double CardPanelOpacity => Math.Max(MinCardOpacity / 100.0, Math.Min(1.0, _c.CardOpacity / 100.0));
 
         /// <summary>
         /// 背景淡化程度（0-100，对应原版 BgOpacity）：只控制背景画刷的浓淡。
