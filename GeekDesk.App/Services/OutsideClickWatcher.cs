@@ -29,6 +29,9 @@ namespace GeekDesk.App.Services
         private readonly Func<bool> _shouldIgnore;
         private readonly Action _onOutsideClick;
         private DispatcherTimer? _timer;
+        private DispatcherTimer? _pendingTimer;
+        private int _pendingX;
+        private int _pendingY;
         private bool _wasDown;
 
         [DllImport("user32.dll")]
@@ -58,6 +61,8 @@ namespace GeekDesk.App.Services
         {
             _timer?.Stop();
             _timer = null;
+            _pendingTimer?.Stop();
+            _pendingTimer = null;
         }
 
         private static bool IsMouseDown() => (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
@@ -72,11 +77,37 @@ namespace GeekDesk.App.Services
                     GetCursorPos(out int x, out int y);
                     var rect = _rectProvider();
                     if (rect.HasValue && !rect.Value.Contains(x, y))
-                        _onOutsideClick();
+                        ScheduleOutsideClick(x, y);
                 }
                 catch { }
             }
             _wasDown = down;
+        }
+
+        // 面板外点击延迟一拍再确认：让 Tapped/Click 等控件事件先分发。
+        // 如果这一拍内发生了面板内点击（由 shouldIgnore 判断），就放弃隐藏。
+        private void ScheduleOutsideClick(int x, int y)
+        {
+            _pendingX = x;
+            _pendingY = y;
+            _pendingTimer?.Stop();
+            _pendingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            _pendingTimer.Tick += PendingTick;
+            _pendingTimer.Start();
+        }
+
+        private void PendingTick(object? sender, EventArgs e)
+        {
+            _pendingTimer?.Stop();
+            _pendingTimer = null;
+            if (_shouldIgnore()) return;
+            try
+            {
+                var rect = _rectProvider();
+                if (rect.HasValue && !rect.Value.Contains(_pendingX, _pendingY))
+                    _onOutsideClick();
+            }
+            catch { }
         }
 
         public void Dispose() => Stop();

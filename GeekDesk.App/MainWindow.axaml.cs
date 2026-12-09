@@ -51,6 +51,10 @@ public partial class MainWindow : Window
         IconGrid.AddHandler(InputElement.PointerReleasedEvent, OnIconPointerReleased,
             RoutingStrategies.Bubble, handledEventsToo: true);
 
+        // 记录面板内任意左键按下：点击控件期间即使触发 Deactivated/面板外误判，也不能先隐藏。
+        AddHandler(InputElement.PointerPressedEvent, OnPanelPointerPressed,
+            RoutingStrategies.Bubble, handledEventsToo: true);
+
         Title = "GeekDesk - " + dataPath;
         if (_vm.RawConfig.WindowWidth > 400) Width = _vm.RawConfig.WindowWidth;
         if (_vm.RawConfig.WindowHeight > 300) Height = _vm.RawConfig.WindowHeight;
@@ -70,8 +74,9 @@ public partial class MainWindow : Window
 
         _outsideClickWatcher = new OutsideClickWatcher(
             GetPanelRect,
-            () => _contextMenuOpenCount > 0 || HasOwnDialog() || _suppressAutoHide,
-            AutoHideFromLostFocus);
+            () => _contextMenuOpenCount > 0 || HasOwnDialog() || _suppressAutoHide
+                || (DateTime.UtcNow - _lastPanelPointerDownUtc).TotalMilliseconds < PanelClickGuardMs,
+            () => AutoHideFromLostFocus("面板外点击"));
     }
 
     /// <summary>面板当前屏幕矩形（物理像素），供面板外点击判定。</summary>
@@ -92,23 +97,36 @@ public partial class MainWindow : Window
         catch { return null; }
     }
 
-    /// <summary>失焦/面板外点击后关闭：右键菜单与自身对话框期间跳过。</summary>
-    private void AutoHideFromLostFocus()
+    /// <summary>失焦/面板外点击后关闭：右键菜单、自身对话框、面板内点击期间跳过。</summary>
+    private void AutoHideFromLostFocus(string source)
     {
         if (!_loaded || _exitRequested || !IsVisible || _suppressAutoHide) return;
         if (_vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.LOST_FOCUS
             && _vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.BOTH) return;
         if (_contextMenuOpenCount > 0 || HasOwnDialog()) return;
+        // 点击面板内控件时，Deactivated/面板外误判可能先于 Tapped/Click 到达；
+        // 这段时间内绝不能隐藏，否则用户看到的就是"点了没反应还直接关闭"。
+        if ((DateTime.UtcNow - _lastPanelPointerDownUtc).TotalMilliseconds < PanelClickGuardMs)
+        {
+            TryLog("[AutoHide] 面板内点击保护，跳过隐藏");
+            return;
+        }
         // BeginMoveDrag 期间/刚结束时 Win32 会发 Deactivated，拖动窗口不能被当成"点走了"。
         if (_isWindowDragging || (DateTime.UtcNow - _lastDragEndUtc).TotalMilliseconds < 300)
         {
             TryLog("[AutoHide] 窗口拖动中/刚结束，跳过隐藏");
             return;
         }
-        TryLog("[AutoHide] 面板外点击/失焦 → 隐藏");
+        TryLog("[AutoHide] " + source + " → 隐藏");
         _outsideClickWatcher?.Stop();
         Hide();
         try { _vm.Save(); } catch { }
+    }
+
+    private void OnPanelPointerPressed(object sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            _lastPanelPointerDownUtc = DateTime.UtcNow;
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e) => RefreshWindowRegion();
@@ -314,6 +332,8 @@ public partial class MainWindow : Window
     private OutsideClickWatcher _outsideClickWatcher; // 唤醒未抢到焦点时的"失焦后关闭"兜底
     private bool _isWindowDragging; // BeginMoveDrag 期间 Win32 可能发 Deactivated，不能当作"用户点走了"
     private DateTime _lastDragEndUtc;
+    private const int PanelClickGuardMs = 500; // 面板内左键按下后，延迟判定失焦，给 Tapped/Click 先响应
+    private DateTime _lastPanelPointerDownUtc;
 
     /// <summary>本应用自己打开的窗口（右键菜单项对话框/设置/提醒等）导致的失焦不应隐藏面板。</summary>
     private bool HasOwnDialog()
@@ -349,7 +369,7 @@ public partial class MainWindow : Window
     {
         // 对齐原版：失焦后关闭（LOST_FOCUS/BOTH）。唤醒未抢到焦点时该事件不触发，
         // 由 OutsideClickWatcher 在面板外点击时兜底调用同一隐藏逻辑。
-        AutoHideFromLostFocus();
+        AutoHideFromLostFocus("失焦");
     }
 
     /// <summary>
