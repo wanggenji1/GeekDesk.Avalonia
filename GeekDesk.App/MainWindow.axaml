@@ -140,7 +140,7 @@
                         PointerWheelChanged="MenuList_PointerWheelChanged"
                         SelectedIndex="{Binding SelectedMenuIndex, Mode=TwoWay}">
                         <ListBox.ContextMenu>
-                            <ContextMenu>
+                            <ContextMenu Opening="AppContextMenu_Opening" Closed="AppContextMenu_Closed">
                                 <MenuItem Click="MenuAdd_Click" Header="新建菜单" />
                                 <Separator />
                                 <MenuItem Click="MenuRename_Click" Header="重命名菜单" />
@@ -197,7 +197,7 @@
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
                     <ScrollViewer.ContextMenu>
-                        <ContextMenu>
+                        <ContextMenu Opening="AppContextMenu_Opening" Closed="AppContextMenu_Closed">
                             <MenuItem Click="IconAddUrl_Click" Header="添加URL项目..." />
                             <MenuItem Click="IconAddCommand_Click" Header="添加执行命令..." />
                             <MenuItem Click="IconAddSystem_Click" Header="添加系统功能..." />
@@ -247,7 +247,7 @@
                                         Loaded="IconButton_Loaded"
                                         Tapped="Icon_Tapped">
                                         <Button.ContextMenu>
-                                            <ContextMenu>
+                                            <ContextMenu Opening="AppContextMenu_Opening" Closed="AppContextMenu_Closed">
                                                 <MenuItem Click="IconAdmin_Click" Header="管理员方式运行" />
                                                 <MenuItem Click="IconOpenLocation_Click" Header="打开文件所在位置" />
                                                 <MenuItem Click="IconExplorerMenu_Click" Header="资源管理器菜单" />

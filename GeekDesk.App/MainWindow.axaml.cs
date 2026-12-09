@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -62,6 +63,42 @@ public partial class MainWindow : Window
         Deactivated += OnDeactivated;
         // 窗口尺寸变化时重裁圆角区域（SetWindowRgn 用像素尺寸，缩放/拖动后必须同步）
         SizeChanged += OnSizeChanged;
+
+        _outsideClickWatcher = new OutsideClickWatcher(
+            GetPanelRect,
+            () => _contextMenuOpenCount > 0 || HasOwnDialog() || _suppressAutoHide,
+            AutoHideFromLostFocus);
+    }
+
+    /// <summary>面板当前屏幕矩形（物理像素），供面板外点击判定。</summary>
+    private OutsideClickWatcher.PanelRect? GetPanelRect()
+    {
+        try
+        {
+            double scale = Screens.ScreenFromWindow(this)?.Scaling ?? 1.0;
+            var p = Position;
+            return new OutsideClickWatcher.PanelRect
+            {
+                X = p.X,
+                Y = p.Y,
+                Width = (int)Math.Round(Bounds.Width * scale),
+                Height = (int)Math.Round(Bounds.Height * scale)
+            };
+        }
+        catch { return null; }
+    }
+
+    /// <summary>失焦/面板外点击后关闭：右键菜单与自身对话框期间跳过。</summary>
+    private void AutoHideFromLostFocus()
+    {
+        if (!_loaded || _exitRequested || !IsVisible || _suppressAutoHide) return;
+        if (_vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.LOST_FOCUS
+            && _vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.BOTH) return;
+        if (_contextMenuOpenCount > 0 || HasOwnDialog()) return;
+        TryLog("[AutoHide] 面板外点击/失焦 → 隐藏");
+        _outsideClickWatcher?.Stop();
+        Hide();
+        try { _vm.Save(); } catch { }
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e) => RefreshWindowRegion();
@@ -222,6 +259,32 @@ public partial class MainWindow : Window
     private MouseMiddleHook _middleHook;
     private bool _exitRequested;
     private bool _suppressAutoHide; // 托盘对话框显示期间抑制失焦自动隐藏，避免 owner 被藏掉
+    private int _contextMenuOpenCount; // 右键菜单弹出期间抑制失焦隐藏（LOST_FOCUS/BOTH）
+    private OutsideClickWatcher _outsideClickWatcher; // 唤醒未抢到焦点时的"失焦后关闭"兜底
+
+    /// <summary>本应用自己打开的窗口（右键菜单项对话框/设置/提醒等）导致的失焦不应隐藏面板。</summary>
+    private bool HasOwnDialog()
+    {
+        try
+        {
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                return desktop.Windows.Any(w => w != null && w != this && w.IsVisible && w is not ToastWindow);
+        }
+        catch { }
+        return false;
+    }
+
+    private void AppContextMenu_Opening(object sender, CancelEventArgs e)
+    {
+        _contextMenuOpenCount++;
+        TryLog("[AutoHide] 右键菜单打开，抑制失焦隐藏 count=" + _contextMenuOpenCount);
+    }
+
+    private void AppContextMenu_Closed(object sender, RoutedEventArgs e)
+    {
+        _contextMenuOpenCount = Math.Max(0, _contextMenuOpenCount - 1);
+        TryLog("[AutoHide] 右键菜单关闭 count=" + _contextMenuOpenCount + " 自有对话框=" + HasOwnDialog());
+    }
 
     private void OnActivated(object sender, EventArgs e)
     {
@@ -231,12 +294,9 @@ public partial class MainWindow : Window
 
     private void OnDeactivated(object sender, EventArgs e)
     {
-        // 对齐原版：失焦后关闭（LOST_FOCUS）。托盘菜单/设置弹窗等自身导致的失焦不隐藏。
-        if (!_loaded || _exitRequested || !IsVisible || _suppressAutoHide) return;
-        if (_vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.LOST_FOCUS
-            && _vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.BOTH) return;
-        Hide();
-        try { _vm.Save(); } catch { }
+        // 对齐原版：失焦后关闭（LOST_FOCUS/BOTH）。唤醒未抢到焦点时该事件不触发，
+        // 由 OutsideClickWatcher 在面板外点击时兜底调用同一隐藏逻辑。
+        AutoHideFromLostFocus();
     }
 
     /// <summary>
@@ -554,6 +614,7 @@ public partial class MainWindow : Window
         {
             if (IsVisible)
             {
+                _outsideClickWatcher?.Stop();
                 if (WindowAnimationEnabled)
                     FadeOutThenHide();
                 else
@@ -588,7 +649,14 @@ public partial class MainWindow : Window
             Activate();
             WindowForegroundHelper.BringToFront(this, _vm.Config.AlwaysTopmost);
             if (WindowAnimationEnabled) FadeIn();
-            TryLog("面板已显示: Bounds=" + Bounds + " 居中=" + centerOnScreen + " 动画=" + WindowAnimationEnabled);
+            // 唤醒未必抢到 Win32 焦点：此时 Deactivated 不会触发，失焦关闭靠面板外点击兜底。
+            if (_vm.RawConfig.AppHideType == GeekDesk.Constant.AppHideType.LOST_FOCUS
+                || _vm.RawConfig.AppHideType == GeekDesk.Constant.AppHideType.BOTH)
+                _outsideClickWatcher?.Start();
+            else
+                _outsideClickWatcher?.Stop();
+            TryLog("面板已显示: Bounds=" + Bounds + " 居中=" + centerOnScreen + " 动画=" + WindowAnimationEnabled
+                  + " 面板外点击关闭=" + (_outsideClickWatcher != null));
         });
     }
 
@@ -819,6 +887,7 @@ public partial class MainWindow : Window
         _doubleAlt?.Dispose();
         _reminder?.Dispose();
         _middleHook?.Dispose();
+        _outsideClickWatcher?.Dispose();
         _tray?.Dispose();
         _tray = null;
         _nativeTray?.Dispose();
