@@ -77,9 +77,9 @@ dotnet publish GeekDesk.App/GeekDesk.App.csproj -c Release -r win-x64 --self-con
 
 ## 安装包下载
 
-预编译安装包（v2.5.15.1，win-x64，framework-dependent，需 .NET 8 Desktop Runtime）：
+预编译安装包（v2.5.15.2，win-x64，framework-dependent，需 .NET 8 Desktop Runtime）：
 
-<https://github.com/wanggenji1/GeekDesk.Avalonia/releases/tag/v2.5.15.1>
+<https://github.com/wanggenji1/GeekDesk.Avalonia/releases/tag/v2.5.15.2>
 
 ## 数据与命令行参数
 
@@ -103,7 +103,7 @@ dotnet publish GeekDesk.App/GeekDesk.App.csproj -c Release -r win-x64 --self-con
 
 - 原版 GeekDesk：<https://github.com/BookerLiu/GeekDesk>
 - 本项目仓库：<https://github.com/wanggenji1/GeekDesk.Avalonia>
-- 最新 Release（v2.5.15.1）：<https://github.com/wanggenji1/GeekDesk.Avalonia/releases/tag/v2.5.15.1>
+- 最新 Release（v2.5.15.2）：<https://github.com/wanggenji1/GeekDesk.Avalonia/releases/tag/v2.5.15.2>
 - 打包工具 SetupCraft：<https://github.com/OODD-DevNet/OODD.SetupCraft>
 
 ## 开源协议
