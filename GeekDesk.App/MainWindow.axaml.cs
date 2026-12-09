@@ -95,6 +95,12 @@ public partial class MainWindow : Window
         if (_vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.LOST_FOCUS
             && _vm.RawConfig.AppHideType != GeekDesk.Constant.AppHideType.BOTH) return;
         if (_contextMenuOpenCount > 0 || HasOwnDialog()) return;
+        // BeginMoveDrag 期间/刚结束时 Win32 会发 Deactivated，拖动窗口不能被当成"点走了"。
+        if (_isWindowDragging || (DateTime.UtcNow - _lastDragEndUtc).TotalMilliseconds < 300)
+        {
+            TryLog("[AutoHide] 窗口拖动中/刚结束，跳过隐藏");
+            return;
+        }
         TryLog("[AutoHide] 面板外点击/失焦 → 隐藏");
         _outsideClickWatcher?.Stop();
         Hide();
@@ -261,6 +267,8 @@ public partial class MainWindow : Window
     private bool _suppressAutoHide; // 托盘对话框显示期间抑制失焦自动隐藏，避免 owner 被藏掉
     private int _contextMenuOpenCount; // 右键菜单弹出期间抑制失焦隐藏（LOST_FOCUS/BOTH）
     private OutsideClickWatcher _outsideClickWatcher; // 唤醒未抢到焦点时的"失焦后关闭"兜底
+    private bool _isWindowDragging; // BeginMoveDrag 期间 Win32 可能发 Deactivated，不能当作"用户点走了"
+    private DateTime _lastDragEndUtc;
 
     /// <summary>本应用自己打开的窗口（右键菜单项对话框/设置/提醒等）导致的失焦不应隐藏面板。</summary>
     private bool HasOwnDialog()
@@ -957,8 +965,14 @@ public partial class MainWindow : Window
 
     private void TitleBar_PointerPressed(object sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            BeginMoveDrag(e);
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        _isWindowDragging = true;
+        try { BeginMoveDrag(e); }
+        finally
+        {
+            _isWindowDragging = false;
+            _lastDragEndUtc = DateTime.UtcNow;
+        }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e)
