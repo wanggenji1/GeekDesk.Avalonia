@@ -75,9 +75,18 @@ dotnet run --project GeekDesk.App/GeekDesk.App.csproj
 dotnet publish GeekDesk.App/GeekDesk.App.csproj -c Release -r win-x64 --self-contained false -o <输出目录>
 ```
 
+发布（Windows x64，self-contained，目标机无需安装 .NET 运行时）：
+
+```bash
+dotnet publish GeekDesk.App/GeekDesk.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o <输出目录>
+```
+
 ## 安装包下载
 
-预编译安装包（v2.5.15.2，win-x64，framework-dependent，需 .NET 8 Desktop Runtime）：
+v2.5.15.2 预编译安装包（win-x64）提供两种版本，均在同一 Release 页面：
+
+- `GeekDeskAvalonia-2.5.15.2-win-x64.exe`：framework-dependent，体积较小，需目标机安装 .NET 8 Desktop Runtime；
+- `GeekDeskAvalonia-2.5.15.2-win-x64-selfcontained.exe`：self-contained 独立版，目标机无需安装 .NET 运行时。
 
 <https://github.com/wanggenji1/GeekDesk.Avalonia/releases/tag/v2.5.15.2>
 
