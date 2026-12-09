@@ -46,6 +46,10 @@ public partial class MainWindow : Window
         // 因此在 ItemsControl 上以 handledEventsToo 接管冒泡事件（左侧菜单用 StackPanel 无此问题）。
         IconGrid.AddHandler(InputElement.PointerPressedEvent, OnIconPointerPressed,
             RoutingStrategies.Bubble, handledEventsToo: true);
+        IconGrid.AddHandler(InputElement.PointerMovedEvent, OnIconPointerMoved,
+            RoutingStrategies.Bubble, handledEventsToo: true);
+        IconGrid.AddHandler(InputElement.PointerReleasedEvent, OnIconPointerReleased,
+            RoutingStrategies.Bubble, handledEventsToo: true);
 
         Title = "GeekDesk - " + dataPath;
         if (_vm.RawConfig.WindowWidth > 400) Width = _vm.RawConfig.WindowWidth;
@@ -1072,6 +1076,8 @@ public partial class MainWindow : Window
 
     private void Icon_Tapped(object sender, RoutedEventArgs e)
     {
+        // 拖拽排序刚结束时可能仍补发一次 Tapped，不要误启动。
+        if ((DateTime.UtcNow - _lastIconDragEndUtc).TotalMilliseconds < 400) return;
         // 双击模式下忽略单击（双击会先触发 Tapped，由 DoubleTapped 处理）
         if (_vm.RawConfig.DoubleOpen) return;
         if (sender is Control c && c.DataContext is IconViewModel vm)
@@ -1080,6 +1086,7 @@ public partial class MainWindow : Window
 
     private void Icon_DoubleTapped(object sender, RoutedEventArgs e)
     {
+        if ((DateTime.UtcNow - _lastIconDragEndUtc).TotalMilliseconds < 400) return;
         // 单击模式下忽略双击（避免重复启动）
         if (!_vm.RawConfig.DoubleOpen) return;
         if (sender is Control c && c.DataContext is IconViewModel vm)
@@ -1306,8 +1313,13 @@ public partial class MainWindow : Window
 
     // ---- 图标拖拽排序 + 从文件夹拖入添加图标 ----
     private const string IconDragPrefix = "icon-index:";
+    private const double IconDragThreshold = 5;
     private int _dragFromIndex = -1;
     private int _dragHoverIndex = -1;
+    private bool _iconDragPending;
+    private bool _iconDragging;
+    private Point _iconDragStart;
+    private DateTime _lastIconDragEndUtc;
 
     private System.Collections.Generic.List<Button> IconButtons() =>
         IconGrid.GetVisualDescendants().OfType<Button>().ToList();
@@ -1362,27 +1374,61 @@ public partial class MainWindow : Window
         _dragHoverIndex = target;
     }
 
-    /// <summary>图标项按下即启动拖拽，携带当前图标在列表中的索引（对齐左侧菜单拖拽范式）。</summary>
-    private async void OnIconPointerPressed(object sender, PointerPressedEventArgs e)
+    /// <summary>图标按下只记录候选；移动超过阈值才进入拖拽，普通单击仍交给 Tapped 启动。</summary>
+    private void OnIconPointerPressed(object sender, PointerPressedEventArgs e)
     {
         // 搜索模式下 Icons 是跨菜单过滤结果，索引与 CurrentMenu.IconList 不对应，禁止排序。
         if (_vm.SearchMode) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        // 事件在 ItemsControl 上接管，sender 是容器；目标图标必须从原始事件源向上找。
         var vm = IconFromSender(e.Source);
         if (vm == null) return;
         int from = _vm.Icons.IndexOf(vm);
         if (from < 0) return;
-        _dragFromIndex = from;
 
-        // 必须在 PointerPressed 内直接 await，绝不保存事件参数到字段复用（native 崩溃）。
-        try
+        _dragFromIndex = from;
+        _iconDragStart = e.GetPosition(IconGrid);
+        _iconDragPending = true;
+        _iconDragging = false;
+    }
+
+    private void OnIconPointerMoved(object sender, PointerEventArgs e)
+    {
+        if (!_iconDragPending || _iconDragging) return;
+        if (!e.GetCurrentPoint(IconGrid).Properties.IsLeftButtonPressed)
         {
-            var dt = new DataTransfer();
-            dt.Add(DataTransferItem.CreateText(IconDragPrefix + from));
-            await DragDrop.DoDragDropAsync(e, dt, DragDropEffects.Move);
+            _iconDragPending = false;
+            return;
         }
-        catch { }
+
+        Point pos = e.GetPosition(IconGrid);
+        double dx = pos.X - _iconDragStart.X;
+        double dy = pos.Y - _iconDragStart.Y;
+        if (dx * dx + dy * dy < IconDragThreshold * IconDragThreshold) return;
+
+        _iconDragPending = false;
+        _iconDragging = true;
+        try { e.Pointer.Capture(IconGrid); } catch { }
+        ApplyIconDragFeedback(IconIndexAtPosition(pos));
+    }
+
+    private void OnIconPointerReleased(object sender, PointerReleasedEventArgs e)
+    {
+        if (!_iconDragPending && !_iconDragging) return;
+
+        if (_iconDragging)
+        {
+            e.Handled = true;
+            int target = IconIndexAtPosition(e.GetPosition(IconGrid));
+            ClearIconDragFeedback();
+            if (target >= 0 && target != _dragFromIndex && target < _vm.Icons.Count)
+                _vm.MoveIcon(_dragFromIndex, target);
+            _lastIconDragEndUtc = DateTime.UtcNow;
+        }
+
+        _iconDragPending = false;
+        _iconDragging = false;
+        _dragFromIndex = -1;
+        try { e.Pointer.Capture(null); } catch { }
     }
 
     private void IconArea_DragOver(object sender, DragEventArgs e)
